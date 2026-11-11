@@ -8,11 +8,18 @@ export function getSortKey(name: string): Buffer {
   return Buffer.from(normalized, 'utf-8');
 }
 
-export function createRepository(initialCatalog: readonly Product[]): ProductRepository {
+export function createRepository(
+  initialCatalog: readonly Product[],
+  delayMs: number = 0
+): ProductRepository {
   const catalog = initialCatalog.map((item) => ({ ...item }));
 
   return {
     async getProducts(criteria: ProductCriteria = {}): Promise<Product[]> {
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+
       let result = catalog.map((item) => ({ ...item }));
 
       if (criteria.type) {
@@ -50,6 +57,9 @@ export function createRepository(initialCatalog: readonly Product[]): ProductRep
     },
 
     async getProductById(id: number): Promise<Product | null> {
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
       const found = catalog.find((p) => p.id === id);
       return found ? { ...found } : null;
     },
@@ -57,4 +67,4 @@ export function createRepository(initialCatalog: readonly Product[]): ProductRep
 }
 
 const validatedCatalog: Product[] = validateProductsCatalog(productsData);
-export const repository: ProductRepository = createRepository(validatedCatalog);
+export const repository: ProductRepository = createRepository(validatedCatalog, 500);
