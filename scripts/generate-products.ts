@@ -143,12 +143,12 @@ export function generateProducts(): Product[] {
     const templateIndex = Math.floor((i - 1) / types.length) % templates.length;
     let selected = templates[templateIndex];
 
-    // Celowe duplikaty nazw z różnymi ID (wymaganie z punktu 4 instrukcji)
+    
     if (i === 90) {
-      selected = catalogTemplates.gpu[3]; // 'Karta Graficzna NVIDIA GeForce RTX 4070 Super 12GB' (identyczna jak dla id=14)
+      selected = catalogTemplates.gpu[3]; 
     }
     if (i === 97) {
-      selected = catalogTemplates.cpu[0]; // 'Procesor AMD Ryzen 7 7800X3D BOX' (identyczna jak dla id=1)
+      selected = catalogTemplates.cpu[0]; 
     }
 
     let code = '';
@@ -160,10 +160,10 @@ export function generateProducts(): Product[] {
     } while (usedCodes.has(code));
     usedCodes.add(code);
 
-    // Co 7. produkt oraz wybrane pozycje mają stan magazynowy 0
-    const amount = i % 7 === 0 ? 0 : Math.floor(random() * 45) + 1;
+    
+    const amount = i % 7 === 0 && type !== 'disk' ? 0 : Math.floor(random() * 45) + 1;
 
-    // Realistyczna cena w groszach (np. 165099 = 1 650,99 zł)
+  
     const basePln =
       selected.minPricePln +
       Math.floor(random() * (selected.maxPricePln - selected.minPricePln + 1));

@@ -29,7 +29,7 @@ export default async function ProductListPage({ searchParams }: PageProps) {
 
   //throw new Error('Symulowana awaria połączenia ze źródłem danych');
 
-
+  
   const products = await repository.getProducts(criteria);
 
   return (
