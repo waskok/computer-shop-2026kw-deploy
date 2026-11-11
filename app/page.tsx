@@ -10,9 +10,9 @@ export default function HomePage() {
         width={160}
         height={160}
       />
-      <h1>Sklep Komputerowy 2026</h1>
+      <h1>Sklep Komputerowy</h1>
       <p>
-        Laboratorium 06 – Podstawy architektury i routingu w Next.js
+        Laboratorium 06
         <br />
         Autor: Klaudiusz Waśko K05
       </p>
