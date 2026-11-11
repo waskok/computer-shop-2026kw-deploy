@@ -6,7 +6,7 @@ export interface Product {
   name: string;
   type: ProductType;
   price: number; // grosze
-  amount: number; 
+  amount: number;
   description: string;
   date: string; // YYYY-MM-DDTHH:mm:ss.sssZ
   image: string;
@@ -19,6 +19,6 @@ export interface ProductCriteria {
 }
 
 export interface ProductRepository {
-  getProducts(criteria?: ProductCriteria): Promise<Product[]>;
+  getProducts(criteria: ProductCriteria): Promise<Product[]>;
   getProductById(id: number): Promise<Product | null>;
 }

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Image from 'next/image';
 import { repository } from '@/lib/repository';
 import { formatPrice } from '@/lib/formatters';
@@ -25,6 +26,10 @@ export default async function ProductListPage({ searchParams }: PageProps) {
     sort: params.sort === 'newest' ? 'newest' : 'name',
   };
 
+
+  //throw new Error('Symulowana awaria połączenia ze źródłem danych');
+
+
   const products = await repository.getProducts(criteria);
 
   return (
@@ -32,7 +37,9 @@ export default async function ProductListPage({ searchParams }: PageProps) {
       <h1>Katalog Produktów</h1>
       <p>Przeglądaj i filtruj nasz asortyment podzespołów komputerowych.</p>
 
-      <ProductFilters />
+      <Suspense fallback={<p>Ładowanie filtrów...</p>}>
+        <ProductFilters />
+      </Suspense>
 
       {products.length === 0 ? (
         <p>Brak produktów spełniających podane kryteria.</p>
@@ -48,6 +55,8 @@ export default async function ProductListPage({ searchParams }: PageProps) {
             <article
               key={product.id}
               style={{
+                backgroundColor: '#f4f4f0',
+                color: '#181817',
                 border: '1px solid #ccc',
                 borderRadius: '8px',
                 padding: '1rem',
@@ -73,26 +82,47 @@ export default async function ProductListPage({ searchParams }: PageProps) {
                     style={{ objectFit: 'contain' }}
                   />
                 </div>
+
                 <span
                   style={{
                     fontSize: '0.8rem',
                     textTransform: 'uppercase',
-                    color: '#666',
+                    color: '#444',
                     fontWeight: 'bold',
                   }}
                 >
                   {product.type}
                 </span>
-                <h2 style={{ fontSize: '1.1rem', margin: '0.3rem 0' }}>{product.name}</h2>
-                <p style={{ fontSize: '0.9rem', color: '#555' }}>Kod: {product.code}</p>
+
+                <h2 style={{ fontSize: '1.1rem', margin: '0.3rem 0' }}>
+                  {product.name}
+                </h2>
+                <p style={{ fontSize: '0.9rem', color: '#333' }}>
+                  Kod: {product.code}
+                </p>
               </div>
 
               <div style={{ marginTop: '1rem' }}>
-                <p style={{ fontSize: '1.2rem', fontWeight: 'bold', margin: '0.3rem 0' }}>
+                <p
+                  style={{
+                    fontSize: '1.2rem',
+                    fontWeight: 'bold',
+                    margin: '0.3rem 0',
+                  }}
+                >
                   {formatPrice(product.price)}
                 </p>
-                <p style={{ fontSize: '0.85rem', color: product.amount > 0 ? 'green' : 'red' }}>
-                  {product.amount > 0 ? `Dostępny (${product.amount} szt.)` : 'Brak w magazynie'}
+
+                <p
+                  style={{
+                    fontSize: '0.85rem',
+                    fontWeight: 'bold',
+                    color: product.amount > 0 ? '#15803d' : '#b91c1c',
+                  }}
+                >
+                  {product.amount > 0
+                    ? `Dostępny (${product.amount} szt.)`
+                    : 'Brak w magazynie'}
                 </p>
               </div>
             </article>

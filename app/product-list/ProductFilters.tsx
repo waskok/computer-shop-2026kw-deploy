@@ -28,6 +28,7 @@ export default function ProductFilters() {
           id="filter-type"
           value={currentType}
           onChange={(e) => updateFilter('type', e.target.value)}
+          style={{ padding: '0.3rem 0.5rem', borderRadius: '4px' }}
         >
           <option value="">Wszystkie</option>
           <option value="cpu">Procesory (CPU)</option>
@@ -43,6 +44,7 @@ export default function ProductFilters() {
           id="filter-stock"
           value={currentStock}
           onChange={(e) => updateFilter('stock', e.target.value)}
+          style={{ padding: '0.3rem 0.5rem', borderRadius: '4px' }}
         >
           <option value="">Wszystkie</option>
           <option value="available">Dostępne</option>
@@ -56,6 +58,7 @@ export default function ProductFilters() {
           id="filter-sort"
           value={currentSort}
           onChange={(e) => updateFilter('sort', e.target.value)}
+          style={{ padding: '0.3rem 0.5rem', borderRadius: '4px' }}
         >
           <option value="name">Po nazwie (A-Z)</option>
           <option value="newest">Od najnowszych</option>

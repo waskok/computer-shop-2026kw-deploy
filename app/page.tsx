@@ -12,11 +12,11 @@ export default function HomePage() {
       />
       <h1>Sklep Komputerowy 2026</h1>
       <p>
-        Laboratorium 06
+        Laboratorium 06 – Podstawy architektury i routingu w Next.js
         <br />
         Autor: Klaudiusz Waśko K05
       </p>
-      
+      <Link href="/product-list">Przejdź do katalogu produktów</Link>
     </div>
   );
 }

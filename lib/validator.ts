@@ -3,6 +3,14 @@ import { Product, ProductType } from '@/types/product';
 const VALID_TYPES: ProductType[] = ['cpu', 'gpu', 'ram', 'disk'];
 const MAX_INT = 2147483647;
 
+function isValidUnicodeString(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    !value.includes('\u0000') &&
+    value.isWellFormed()
+  );
+}
+
 export function validateProduct(data: unknown): Product {
   if (typeof data !== 'object' || data === null) {
     throw new Error('Produkt musi być obiektem.');
@@ -10,82 +18,75 @@ export function validateProduct(data: unknown): Product {
 
   const p = data as Record<string, unknown>;
 
-  //  ID 1..2147483647
   if (
     typeof p.id !== 'number' ||
     !Number.isSafeInteger(p.id) ||
     p.id < 1 ||
     p.id > MAX_INT
   ) {
-    throw new Error(`Niepoprawne ID: ${p.id}`);
+    throw new Error(`Niepoprawne ID: ${String(p.id)}`);
   }
 
-  // 10 wielkich liter lub cyfr
-  if (typeof p.code !== 'string' || !/^[A-Z0-9]{10}$/.test(p.code)) {
-    throw new Error(`Niepoprawny kod produktu: ${p.code}`);
-  }
-
-  // nazwa
   if (
-    typeof p.name !== 'string' ||
-    p.name.trim().length === 0 ||
-    p.name.includes('\u0000')
+    !isValidUnicodeString(p.code) ||
+    !/^[A-Z0-9]{10}$/.test(p.code)
   ) {
-    throw new Error(`Niepoprawna nazwa produktu: ${p.name}`);
+    throw new Error(`Niepoprawny kod produktu: ${String(p.code)}`);
   }
 
-  // typ
-  if (typeof p.type !== 'string' || !VALID_TYPES.includes(p.type as ProductType)) {
-    throw new Error(`Niepoprawna kategoria produktu: ${p.type}`);
+  if (!isValidUnicodeString(p.name) || p.name.trim().length === 0) {
+    throw new Error(`Niepoprawna nazwa produktu: ${String(p.name)}`);
   }
 
-  // cena grosze
+  if (
+    typeof p.type !== 'string' ||
+    !VALID_TYPES.includes(p.type as ProductType)
+  ) {
+    throw new Error(`Niepoprawna kategoria produktu: ${String(p.type)}`);
+  }
+
   if (
     typeof p.price !== 'number' ||
     !Number.isSafeInteger(p.price) ||
     p.price < 0 ||
     p.price > MAX_INT
   ) {
-    throw new Error(`Niepoprawna cena (grosze): ${p.price}`);
+    throw new Error(`Niepoprawna cena (grosze): ${String(p.price)}`);
   }
 
-  // szt
   if (
     typeof p.amount !== 'number' ||
     !Number.isSafeInteger(p.amount) ||
     p.amount < 0 ||
     p.amount > MAX_INT
   ) {
-    throw new Error(`Niepoprawny stan magazynowy: ${p.amount}`);
+    throw new Error(`Niepoprawny stan magazynowy: ${String(p.amount)}`);
   }
 
-  // opisy
-  if (typeof p.description !== 'string' || p.description.includes('\u0000')) {
-    throw new Error(`Niepoprawny opis produktu: ${p.description}`);
+  if (!isValidUnicodeString(p.description)) {
+    throw new Error(`Niepoprawny opis produktu: ${String(p.description)}`);
   }
 
-  // data
   if (
-    typeof p.date !== 'string' ||
-    p.date.includes('\u0000') ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(p.date)
+    !isValidUnicodeString(p.date) ||
+    !/^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(p.date)
   ) {
-    throw new Error(`Niepoprawny format daty ISO: ${p.date}`);
+    throw new Error(`Niepoprawny format daty ISO: ${String(p.date)}`);
   }
+
   const dateObj = new Date(p.date);
-  if (isNaN(dateObj.getTime()) || dateObj.toISOString() !== p.date) {
+  if (Number.isNaN(dateObj.getTime()) || dateObj.toISOString() !== p.date) {
     throw new Error(`Brak zgodności daty z toISOString(): ${p.date}`);
   }
 
-  // sciezki do obrazow
-  if (typeof p.image !== 'string' || !p.image.startsWith('/')) {
-    throw new Error(`Niepoprawny URL obrazu: ${p.image}`);
+  if (!isValidUnicodeString(p.image) || !p.image.startsWith('/')) {
+    throw new Error(`Niepoprawny URL obrazu: ${String(p.image)}`);
   }
 
   return {
     id: p.id,
     code: p.code,
-    name: p.name.trim(),
+    name: p.name,
     type: p.type as ProductType,
     price: p.price,
     amount: p.amount,
@@ -95,7 +96,7 @@ export function validateProduct(data: unknown): Product {
   };
 }
 
-export function validateProductsCatalog(products: unknown[]): Product[] {
+export function validateProductsCatalog(products: unknown): Product[] {
   if (!Array.isArray(products)) {
     throw new Error('Katalog produktów musi być tablicą.');
   }
