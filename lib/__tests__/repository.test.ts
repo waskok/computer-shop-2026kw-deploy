@@ -6,6 +6,7 @@ import {
   validateProduct,
   validateProductsCatalog,
 } from '../validator';
+import { parseProductSearchParams } from '../search-params';
 import { Product } from '@/types/product';
 
 const baseProduct: Product = {
@@ -157,5 +158,114 @@ describe('Walidacja parametru ID z trasy', () => {
     for (const input of invalidInputs) {
       assert.equal(parseProductId(input), null, `Oczekiwano null dla: ${input}`);
     }
+  });
+});
+
+describe('Interpretacja parametrów zapytania katalogu', () => {
+  it('przyjmuje poprawną kombinację parametrów', () => {
+    const result = parseProductSearchParams({
+      type: 'gpu',
+      stock: 'available',
+      sort: 'newest',
+    });
+
+    assert.deepStrictEqual(result.filters, {
+      type: 'gpu',
+      stock: 'available',
+      sort: 'newest',
+    });
+    assert.deepStrictEqual(result.criteria, {
+      type: 'gpu',
+      stock: 'available',
+      sort: 'newest',
+    });
+    assert.deepStrictEqual(result.warnings, []);
+  });
+
+  it('stosuje wartości domyślne przy braku parametrów i wartościach all', () => {
+    const emptyParams = parseProductSearchParams({});
+    assert.deepStrictEqual(emptyParams.filters, {
+      type: 'all',
+      stock: 'all',
+      sort: 'name',
+    });
+    assert.deepStrictEqual(emptyParams.criteria, {
+      type: undefined,
+      stock: undefined,
+      sort: 'name',
+    });
+    assert.deepStrictEqual(emptyParams.warnings, []);
+
+    const explicitAll = parseProductSearchParams({
+      type: 'all',
+      stock: 'all',
+      sort: 'name',
+    });
+    assert.deepStrictEqual(explicitAll.filters, {
+      type: 'all',
+      stock: 'all',
+      sort: 'name',
+    });
+    assert.deepStrictEqual(explicitAll.warnings, []);
+  });
+
+  it('zastępuje nieznane wartości domyślnymi i dodaje komunikaty, zachowując poprawne', () => {
+    const result = parseProductSearchParams({
+      type: 'monitor',
+      stock: 'available',
+      sort: 'price',
+    });
+
+    assert.deepStrictEqual(result.filters, {
+      type: 'all',
+      stock: 'available',
+      sort: 'name',
+    });
+    assert.deepStrictEqual(result.criteria, {
+      type: undefined,
+      stock: 'available',
+      sort: 'name',
+    });
+    assert.equal(result.warnings.length, 2);
+  });
+
+  it('pomija pusty tekst i dodaje komunikat', () => {
+    const result = parseProductSearchParams({
+      type: '',
+      stock: 'unavailable',
+      sort: '',
+    });
+
+    assert.deepStrictEqual(result.filters, {
+      type: 'all',
+      stock: 'unavailable',
+      sort: 'name',
+    });
+    assert.deepStrictEqual(result.criteria, {
+      type: undefined,
+      stock: 'unavailable',
+      sort: 'name',
+    });
+    assert.equal(result.warnings.length, 2);
+  });
+
+  it('zastępuje powtórzony klucz wartością domyślną z komunikatem i ignoruje nieznane klucze', () => {
+    const result = parseProductSearchParams({
+      type: ['gpu', 'cpu'],
+      sort: 'newest',
+      unknownParam: 'test',
+    });
+
+    assert.deepStrictEqual(result.filters, {
+      type: 'all',
+      stock: 'all',
+      sort: 'newest',
+    });
+    assert.deepStrictEqual(result.criteria, {
+      type: undefined,
+      stock: undefined,
+      sort: 'newest',
+    });
+    assert.equal(result.warnings.length, 1);
   });
 });

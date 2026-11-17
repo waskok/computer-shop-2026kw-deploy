@@ -1,36 +1,92 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  parseProductSearchParams,
+  ProductFilterValues,
+  RawSearchParams,
+} from '@/lib/search-params';
+
+function toRawSearchParams(
+  searchParams: ReturnType<typeof useSearchParams>
+): RawSearchParams {
+  const raw: RawSearchParams = {};
+
+  for (const key of ['type', 'stock', 'sort'] as const) {
+    const values = searchParams.getAll(key);
+    if (values.length === 1) {
+      raw[key] = values[0];
+    } else if (values.length > 1) {
+      raw[key] = values;
+    }
+  }
+
+  return raw;
+}
 
 export default function ProductFilters() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const currentType = searchParams.get('type') || '';
-  const currentStock = searchParams.get('stock') || '';
-  const currentSort = searchParams.get('sort') || 'name';
+  const { filters } = parseProductSearchParams(toRawSearchParams(searchParams));
 
-  function updateFilter(key: string, value: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
+  function updateFilter<K extends keyof ProductFilterValues>(
+    key: K,
+    value: ProductFilterValues[K]
+  ) {
+    const nextFilters: ProductFilterValues = {
+      ...filters,
+      [key]: value,
+    };
+
+    const params = new URLSearchParams();
+    if (nextFilters.type !== 'all') {
+      params.set('type', nextFilters.type);
     }
-    router.push(`/product-list?${params.toString()}`);
+    if (nextFilters.stock !== 'all') {
+      params.set('stock', nextFilters.stock);
+    }
+    if (nextFilters.sort !== 'name') {
+      params.set('sort', nextFilters.sort);
+    }
+
+    const query = params.toString();
+    router.push(query ? `/product-list?${query}` : '/product-list');
   }
 
+  function clearFilters() {
+    router.push('/product-list');
+  }
+
+  const hasActiveQuery =
+    filters.type !== 'all' ||
+    filters.stock !== 'all' ||
+    filters.sort !== 'name' ||
+    searchParams.toString().length > 0;
+
   return (
-    <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
+    <div
+      style={{
+        display: 'flex',
+        gap: '1rem',
+        marginBottom: '2rem',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+      }}
+    >
       <div>
         <label htmlFor="filter-type">Kategoria: </label>
         <select
           id="filter-type"
-          value={currentType}
-          onChange={(e) => updateFilter('type', e.target.value)}
-          style={{ padding: '0.3rem 0.5rem', borderRadius: '4px' }}
+          value={filters.type}
+          onChange={(e) =>
+            updateFilter(
+              'type',
+              e.target.value as ProductFilterValues['type']
+            )
+          }
         >
-          <option value="">Wszystkie</option>
+          <option value="all">Wszystkie</option>
           <option value="cpu">Procesory (CPU)</option>
           <option value="gpu">Karty graficzne (GPU)</option>
           <option value="ram">Pamięć RAM</option>
@@ -42,11 +98,15 @@ export default function ProductFilters() {
         <label htmlFor="filter-stock">Dostępność: </label>
         <select
           id="filter-stock"
-          value={currentStock}
-          onChange={(e) => updateFilter('stock', e.target.value)}
-          style={{ padding: '0.3rem 0.5rem', borderRadius: '4px' }}
+          value={filters.stock}
+          onChange={(e) =>
+            updateFilter(
+              'stock',
+              e.target.value as ProductFilterValues['stock']
+            )
+          }
         >
-          <option value="">Wszystkie</option>
+          <option value="all">Wszystkie</option>
           <option value="available">Dostępne</option>
           <option value="unavailable">Niedostępne</option>
         </select>
@@ -56,14 +116,36 @@ export default function ProductFilters() {
         <label htmlFor="filter-sort">Sortowanie: </label>
         <select
           id="filter-sort"
-          value={currentSort}
-          onChange={(e) => updateFilter('sort', e.target.value)}
-          style={{ padding: '0.3rem 0.5rem', borderRadius: '4px' }}
+          value={filters.sort}
+          onChange={(e) =>
+            updateFilter(
+              'sort',
+              e.target.value as ProductFilterValues['sort']
+            )
+          }
         >
           <option value="name">Po nazwie (A-Z)</option>
           <option value="newest">Od najnowszych</option>
         </select>
       </div>
+
+      {hasActiveQuery && (
+        <button
+          type="button"
+          onClick={clearFilters}
+          style={{
+            padding: '0.4rem 0.85rem',
+            backgroundColor: '#cbd5e1',
+            color: '#0f172a',
+            border: 'none',
+            borderRadius: '6px',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          Wyczyść filtry
+        </button>
+      )}
     </div>
   );
 }
