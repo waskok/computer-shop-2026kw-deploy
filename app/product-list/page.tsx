@@ -1,48 +1,18 @@
-import { Suspense } from 'react';
 import Image from 'next/image';
 import { repository } from '@/lib/repository';
 import { formatPrice } from '@/lib/formatters';
-import { ProductCriteria, ProductType } from '@/types/product';
-import ProductFilters from './ProductFilters';
+export const dynamic = 'force-dynamic';
 
-interface PageProps {
-  searchParams: Promise<{
-    type?: string;
-    stock?: string;
-    sort?: string;
-  }>;
-}
-
-export default async function ProductListPage({ searchParams }: PageProps) {
-  const params = await searchParams;
-
-  const criteria: ProductCriteria = {
-    type: ['cpu', 'gpu', 'ram', 'disk'].includes(params.type || '')
-      ? (params.type as ProductType)
-      : undefined,
-    stock: ['available', 'unavailable'].includes(params.stock || '')
-      ? (params.stock as 'available' | 'unavailable')
-      : undefined,
-    sort: params.sort === 'newest' ? 'newest' : 'name',
-  };
-
-
-  //throw new Error('Symulowana awaria połączenia ze źródłem danych');
-
-  
-  const products = await repository.getProducts(criteria);
+export default async function ProductListPage() {
+  const products = await repository.getProducts({ sort: 'name' });
 
   return (
     <section>
       <h1>Katalog Produktów</h1>
-      <p>Przeglądaj i filtruj nasz asortyment podzespołów komputerowych.</p>
-
-      <Suspense fallback={<p>Ładowanie filtrów...</p>}>
-        <ProductFilters />
-      </Suspense>
+      <p>Przeglądaj nasz asortyment podzespołów komputerowych.</p>
 
       {products.length === 0 ? (
-        <p>Brak produktów spełniających podane kryteria.</p>
+        <p>Brak produktów w katalogu.</p>
       ) : (
         <div
           style={{
