@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import './global.css';
 import LayoutStateExperiment from './LayoutStateExperiment';
+import MainNav from './MainNav';
 
 export const metadata: Metadata = {
   title: 'Sklep Komputerowy 2026',
-  description: 'Lab06',
+  description: 'Lab07',
 };
 
 export default function RootLayout({
@@ -21,25 +22,7 @@ export default function RootLayout({
             <div id="logo">
               <Link href="/">Sklep Komputerowy</Link>
             </div>
-            <nav>
-              <ul>
-                <li>
-                  <Link href="/">Strona Główna</Link>
-                </li>
-                <li>
-                  <Link href="/product-list">Katalog</Link>
-                </li>
-                <li>
-                  <Link href="/basket">Koszyk</Link>
-                </li>
-                <li>
-                  <Link href="/order-history">Historia zamówień</Link>
-                </li>
-                <li>
-                  <Link href="/about">O projekcie</Link>
-                </li>
-              </ul>
-            </nav>
+            <MainNav />
           </header>
 
           <main>{children}</main>

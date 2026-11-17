@@ -7,6 +7,7 @@ import {
   validateProductsCatalog,
 } from '../validator';
 import { parseProductSearchParams } from '../search-params';
+import { getNavAriaCurrent } from '../navigation';
 import { Product } from '@/types/product';
 
 const baseProduct: Product = {
@@ -267,5 +268,26 @@ describe('Interpretacja parametrów zapytania katalogu', () => {
       sort: 'newest',
     });
     assert.equal(result.warnings.length, 1);
+  });
+});
+
+describe('Dopasowanie aktywnej sekcji nawigacji', () => {
+  it('rozpoznaje stronę główną dokładnie', () => {
+    assert.equal(getNavAriaCurrent('/', '/'), 'page');
+    assert.equal(getNavAriaCurrent('/product-list', '/'), undefined);
+    assert.equal(getNavAriaCurrent('/about', '/'), undefined);
+  });
+
+  it('wyróżnia katalog na /product-list oraz podstronach produktu z poszanowaniem granic segmentu', () => {
+    assert.equal(getNavAriaCurrent('/product-list', '/product-list'), 'page');
+    assert.equal(getNavAriaCurrent('/product-list/42', '/product-list'), 'true');
+    assert.equal(
+      getNavAriaCurrent('/product-list-test', '/product-list'),
+      undefined
+    );
+    assert.equal(
+      getNavAriaCurrent('/product-list2/42', '/product-list'),
+      undefined
+    );
   });
 });
