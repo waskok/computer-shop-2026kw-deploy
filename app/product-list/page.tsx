@@ -1,9 +1,13 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { repository } from '@/lib/repository';
 import { formatPrice } from '@/lib/formatters';
+
 export const dynamic = 'force-dynamic';
 
 export default async function ProductListPage() {
+  //throw new Error('Symulowana awaria połączenia ze źródłem danych');
+
   const products = await repository.getProducts({ sort: 'name' });
 
   return (
@@ -65,7 +69,12 @@ export default async function ProductListPage() {
                 </span>
 
                 <h2 style={{ fontSize: '1.1rem', margin: '0.3rem 0' }}>
-                  {product.name}
+                  <Link
+                    href={`/product-list/${product.id}`}
+                    style={{ color: '#0f172a', textDecoration: 'none' }}
+                  >
+                    {product.name}
+                  </Link>
                 </h2>
                 <p style={{ fontSize: '0.9rem', color: '#333' }}>
                   Kod: {product.code}
@@ -94,6 +103,23 @@ export default async function ProductListPage() {
                     ? `Dostępny (${product.amount} szt.)`
                     : 'Brak w magazynie'}
                 </p>
+
+                <Link
+                  href={`/product-list/${product.id}`}
+                  style={{
+                    display: 'inline-block',
+                    marginTop: '0.5rem',
+                    padding: '0.45rem 0.9rem',
+                    backgroundColor: '#1e293b',
+                    color: '#f8fafc',
+                    borderRadius: '6px',
+                    textDecoration: 'none',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  Zobacz szczegóły
+                </Link>
               </div>
             </article>
           ))}

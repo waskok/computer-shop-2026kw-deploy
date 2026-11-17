@@ -1,7 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRepository, getSortKey } from '../repository';
-import { validateProduct, validateProductsCatalog } from '../validator';
+import {
+  parseProductId,
+  validateProduct,
+  validateProductsCatalog,
+} from '../validator';
 import { Product } from '@/types/product';
 
 const baseProduct: Product = {
@@ -125,5 +129,33 @@ describe('Walidator produktów', () => {
     assert.throws(() =>
       validateProduct({ ...baseProduct, name: 'Procesor\u0000' })
     );
+  });
+});
+
+describe('Walidacja parametru ID z trasy', () => {
+  it('akceptuje poprawne identyfikatory od 1 do 2147483647', () => {
+    assert.equal(parseProductId('1'), 1);
+    assert.equal(parseProductId('42'), 42);
+    assert.equal(parseProductId('2147483647'), 2147483647);
+  });
+
+  it('odrzuca błędne formaty, zera wiodące, znaki i wartości spoza zakresu', () => {
+    const invalidInputs = [
+      'abc',
+      '12abc',
+      '0',
+      '-1',
+      '01',
+      '+1',
+      '1.5',
+      ' 1',
+      '',
+      '2147483648',
+      '9007199254740992',
+    ];
+
+    for (const input of invalidInputs) {
+      assert.equal(parseProductId(input), null, `Oczekiwano null dla: ${input}`);
+    }
   });
 });
