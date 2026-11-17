@@ -1,24 +1,54 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Merriweather:ital,wght@0,300;0,400;0,700;0,900;1,300;1,400;1,700;1,900&display=swap');
+@import "tailwindcss";
 
-* {
-  box-sizing: border-box;
-}
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 
-html {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-}
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
 
-body {
-  margin: 0;
-  background-color: #1a202c;
-  color: #f1f5f9;
-  line-height: 1.5;
-}
+  body {
+    margin: 0;
+    background-color: #1a202c;
+    color: #f1f5f9;
+    line-height: 1.5;
+  }
 
-ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  select:focus-visible {
+    outline: 3px solid #60a5fa;
+    outline-offset: 2px;
+  }
+
+  select {
+    background-color: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    padding: 0.35rem 0.6rem;
+    font-family: inherit;
+    font-size: 0.9rem;
+  }
+
+  article {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  article:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+  }
 }
 
 #page {
@@ -73,33 +103,6 @@ ul {
   color: #0f172a;
 }
 
-a:focus-visible,
-button:focus-visible,
-select:focus-visible {
-  outline: 3px solid #60a5fa;
-  outline-offset: 2px;
-}
-
-select {
-  background-color: #f8fafc;
-  color: #0f172a;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
-  padding: 0.35rem 0.6rem;
-  font-family: inherit;
-  font-size: 0.9rem;
-}
-
-article {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-article:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
-}
-
 #home {
   margin: 3rem auto;
   max-width: 46rem;
@@ -113,6 +116,7 @@ article:hover {
 #home img {
   width: 10rem;
   height: auto;
+  margin: 0 auto;
   background-color: #ffffff;
   padding: 0.75rem;
   border-radius: 10px;
@@ -166,4 +170,17 @@ article:hover {
 .logo {
   width: 200px;
   height: 200px;
+}
+
+.product-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 768px) {
+  .product-layout {
+    grid-template-columns: 1fr;
+  }
 }

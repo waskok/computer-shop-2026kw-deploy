@@ -6,7 +6,8 @@ import { getNavAriaCurrent } from '@/lib/navigation';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Strona Główna' },
-  { href: '/product-list', label: 'Katalog' },
+  { href: '/product-list', label: 'Lista produktów' },
+  { href: '/catalog', label: 'Katalog' },
   { href: '/basket', label: 'Koszyk' },
   { href: '/order-history', label: 'Historia zamówień' },
   { href: '/about', label: 'O projekcie' },

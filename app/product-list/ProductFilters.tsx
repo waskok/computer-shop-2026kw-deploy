@@ -65,17 +65,14 @@ export default function ProductFilters() {
     searchParams.toString().length > 0;
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: '1rem',
-        marginBottom: '2rem',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-      }}
-    >
-      <div>
-        <label htmlFor="filter-type">Kategoria: </label>
+    <div className="flex flex-wrap items-end gap-4 rounded-xl border border-white/10 bg-white/5 p-4">
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="filter-type"
+          className="text-xs font-semibold tracking-wide text-slate-300 uppercase"
+        >
+          Kategoria
+        </label>
         <select
           id="filter-type"
           value={filters.type}
@@ -85,6 +82,7 @@ export default function ProductFilters() {
               e.target.value as ProductFilterValues['type']
             )
           }
+          className="rounded-md border border-slate-400 bg-slate-50 px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-3 focus-visible:outline-blue-400"
         >
           <option value="all">Wszystkie</option>
           <option value="cpu">Procesory (CPU)</option>
@@ -94,8 +92,13 @@ export default function ProductFilters() {
         </select>
       </div>
 
-      <div>
-        <label htmlFor="filter-stock">Dostępność: </label>
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="filter-stock"
+          className="text-xs font-semibold tracking-wide text-slate-300 uppercase"
+        >
+          Dostępność
+        </label>
         <select
           id="filter-stock"
           value={filters.stock}
@@ -105,6 +108,7 @@ export default function ProductFilters() {
               e.target.value as ProductFilterValues['stock']
             )
           }
+          className="rounded-md border border-slate-400 bg-slate-50 px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-3 focus-visible:outline-blue-400"
         >
           <option value="all">Wszystkie</option>
           <option value="available">Dostępne</option>
@@ -112,8 +116,13 @@ export default function ProductFilters() {
         </select>
       </div>
 
-      <div>
-        <label htmlFor="filter-sort">Sortowanie: </label>
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="filter-sort"
+          className="text-xs font-semibold tracking-wide text-slate-300 uppercase"
+        >
+          Sortowanie
+        </label>
         <select
           id="filter-sort"
           value={filters.sort}
@@ -123,6 +132,7 @@ export default function ProductFilters() {
               e.target.value as ProductFilterValues['sort']
             )
           }
+          className="rounded-md border border-slate-400 bg-slate-50 px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-3 focus-visible:outline-blue-400"
         >
           <option value="name">Po nazwie (A-Z)</option>
           <option value="newest">Od najnowszych</option>
@@ -133,15 +143,7 @@ export default function ProductFilters() {
         <button
           type="button"
           onClick={clearFilters}
-          style={{
-            padding: '0.4rem 0.85rem',
-            backgroundColor: '#cbd5e1',
-            color: '#0f172a',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
+          className="cursor-pointer rounded-md bg-slate-300 px-3.5 py-1.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-200 focus-visible:outline-3 focus-visible:outline-blue-400"
         >
           Wyczyść filtry
         </button>

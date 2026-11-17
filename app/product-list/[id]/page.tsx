@@ -1,24 +1,23 @@
-import { cache } from 'react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getProductByRawId } from '@/lib/product-queries';
 import { repository } from '@/lib/repository';
 import { formatDate, formatPrice } from '@/lib/formatters';
-import { parseProductId } from '@/lib/validator';
+
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  const products = await repository.getProducts({ sort: 'name' });
+  return products.slice(0, 5).map((product) => ({
+    id: String(product.id),
+  }));
+}
 
 interface ProductDetailsPageProps {
   params: Promise<{ id: string }>;
 }
-
-const getProductByRawId = cache(async (rawId: string) => {
-  const productId = parseProductId(rawId);
-  if (productId === null) {
-    return null;
-  }
-
-  return repository.getProductById(productId);
-});
 
 export async function generateMetadata({
   params,
@@ -49,104 +48,63 @@ export default async function ProductDetailsPage({
   }
 
   return (
-    <section>
-      <p style={{ marginBottom: '1.5rem' }}>
+    <section className="space-y-6">
+      <p>
         <Link
           href="/product-list"
-          style={{
-            display: 'inline-block',
-            padding: '0.5rem 1rem',
-            backgroundColor: '#334155',
-            color: '#f8fafc',
-            borderRadius: '6px',
-            textDecoration: 'none',
-            fontWeight: 600,
-          }}
+          className="inline-block rounded-md bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-50 no-underline transition hover:bg-slate-600 focus-visible:outline-3 focus-visible:outline-blue-400"
         >
           &larr; Wróć do katalogu
         </Link>
       </p>
 
-      <article
-        style={{
-          backgroundColor: '#f4f4f0',
-          color: '#181817',
-          border: '1px solid #ccc',
-          borderRadius: '10px',
-          padding: '1.5rem',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '2rem',
-          alignItems: 'start',
-        }}
-      >
-        <div
-          style={{
-            position: 'relative',
-            width: '100%',
-            height: '280px',
-            backgroundColor: '#ffffff',
-            borderRadius: '8px',
-            border: '1px solid #e2e8f0',
-          }}
+      <article className="grid grid-cols-1 items-start gap-6 rounded-xl border border-slate-300 bg-stone-100 p-6 text-slate-900 md:grid-cols-[minmax(240px,320px)_1fr]">
+        <Link
+          href={`/product-list/${product.id}/photo`}
+          aria-label={`Powiększ zdjęcie produktu ${product.name}`}
+          className="relative block h-72 w-full rounded-lg border border-slate-200 bg-white focus-visible:outline-3 focus-visible:outline-blue-400"
         >
           <Image
             src={product.image}
             alt={`Zdjęcie produktu ${product.name}`}
             fill
-            sizes="(max-width: 768px) 100vw, 420px"
-            style={{ objectFit: 'contain', padding: '1rem' }}
+            sizes="(max-width: 768px) 100vw, 320px"
+            className="object-contain p-4"
           />
-        </div>
+        </Link>
 
-        <div>
-          <span
-            style={{
-              fontSize: '0.85rem',
-              textTransform: 'uppercase',
-              color: '#444',
-              fontWeight: 'bold',
-            }}
-          >
+        <div className="space-y-3">
+          <span className="inline-block rounded bg-slate-200 px-2.5 py-0.5 text-xs font-bold tracking-wide text-slate-700 uppercase">
             Kategoria: {product.type}
           </span>
 
-          <h1 style={{ fontSize: '1.6rem', margin: '0.4rem 0 0.75rem' }}>
+          <h1 className="text-2xl font-bold leading-snug text-slate-950">
             {product.name}
           </h1>
 
-          <p style={{ fontSize: '0.95rem', color: '#333', margin: '0.25rem 0' }}>
+          <p className="text-sm text-slate-700">
             <strong>Kod produktu:</strong> {product.code}
           </p>
 
-          <p
-            style={{
-              fontSize: '1.5rem',
-              fontWeight: 'bold',
-              margin: '1rem 0 0.5rem',
-            }}
-          >
+          <p className="pt-1 text-2xl font-bold text-slate-950">
             {formatPrice(product.price)}
           </p>
 
           <p
-            style={{
-              fontSize: '0.95rem',
-              fontWeight: 'bold',
-              color: product.amount > 0 ? '#15803d' : '#b91c1c',
-              margin: '0 0 1rem',
-            }}
+            className={`text-sm font-bold ${
+              product.amount > 0 ? 'text-green-700' : 'text-red-700'
+            }`}
           >
             {product.amount > 0
               ? `Dostępny (${product.amount} szt.)`
               : 'Brak w magazynie (0 szt.)'}
           </p>
 
-          <p style={{ lineHeight: 1.6, margin: '0 0 1rem' }}>
+          <p className="leading-relaxed text-slate-800">
             <strong>Opis:</strong> {product.description}
           </p>
 
-          <p style={{ fontSize: '0.9rem', color: '#475569', margin: 0 }}>
+          <p className="text-sm text-slate-600">
             <strong>Data dodania:</strong> {formatDate(product.date)}
           </p>
         </div>
