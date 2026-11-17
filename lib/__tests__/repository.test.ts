@@ -1,0 +1,129 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRepository, getSortKey } from '../repository';
+import { validateProduct, validateProductsCatalog } from '../validator';
+import { Product } from '@/types/product';
+
+const baseProduct: Product = {
+  id: 1,
+  code: 'ABCDE12345',
+  name: 'Procesor i7',
+  type: 'cpu',
+  price: 150000,
+  amount: 10,
+  description: 'Opis procesora',
+  date: '2026-10-01T10:00:00.000Z',
+  image: '/images/products/cpu.webp',
+};
+
+describe('Repozytorium i sortowanie', () => {
+  it('sortuje zestaw testowy nazw rosnąco z remisami po ID bez mutowania wejścia', async () => {
+    const fixture: Product[] = [
+      { ...baseProduct, id: 2, code: 'CODE000002', name: 'ALFA' },
+      { ...baseProduct, id: 1, code: 'CODE000001', name: 'alfa' },
+      { ...baseProduct, id: 3, code: 'CODE000003', name: 'Beta' },
+      { ...baseProduct, id: 4, code: 'CODE000004', name: 'Zeta' },
+      { ...baseProduct, id: 5, code: 'CODE000005', name: 'Alfa' },
+      { ...baseProduct, id: 6, code: 'CODE000006', name: 'Łącznik' },
+    ];
+    const snapshot = structuredClone(fixture);
+    const repo = createRepository(fixture);
+
+    const sorted = await repo.getProducts({ sort: 'name' });
+    assert.deepStrictEqual(
+      sorted.map((item) => item.id),
+      [1, 2, 5, 3, 4, 6]
+    );
+    assert.deepStrictEqual(fixture, snapshot);
+  });
+
+  it('traktuje równoważne zapisy Unicode "Ą" oraz "A\\u0328" jako identyczne klucze bajtowe', () => {
+    const key1 = getSortKey('Ą');
+    const key2 = getSortKey('A\u0328');
+    assert.equal(Buffer.compare(key1, key2), 0);
+  });
+
+  it('sortuje newest po dacie malejąco i rozstrzyga remisy przez ID rosnąco', async () => {
+    const repo = createRepository([
+      { ...baseProduct, id: 5, code: 'CODE000005', date: '2026-05-01T10:00:00.000Z' },
+      { ...baseProduct, id: 2, code: 'CODE000002', date: '2026-05-01T10:00:00.000Z' },
+      { ...baseProduct, id: 9, code: 'CODE000009', date: '2026-12-01T10:00:00.000Z' },
+    ]);
+
+    const sorted = await repo.getProducts({ sort: 'newest' });
+    assert.deepStrictEqual(
+      sorted.map((item) => item.id),
+      [9, 2, 5]
+    );
+  });
+
+  it('filtruje po dostępności oraz kategorii i zwraca pustą tablicę dla braku dopasowań', async () => {
+    const repo = createRepository([
+      { ...baseProduct, id: 1, code: 'CODE000001', type: 'cpu', amount: 5 },
+      { ...baseProduct, id: 2, code: 'CODE000002', type: 'gpu', amount: 0 },
+    ]);
+
+    const available = await repo.getProducts({ stock: 'available' });
+    assert.deepStrictEqual(available.map((p) => p.id), [1]);
+
+    const unavailable = await repo.getProducts({ stock: 'unavailable' });
+    assert.deepStrictEqual(unavailable.map((p) => p.id), [2]);
+
+    const empty = await repo.getProducts({ type: 'ram' });
+    assert.deepStrictEqual(empty, []);
+  });
+
+  it('zwraca produkt po ID lub null dla nieznanego ID', async () => {
+    const repo = createRepository([baseProduct]);
+
+    const found = await repo.getProductById(1);
+    assert.equal(found?.id, 1);
+
+    const unknown = await repo.getProductById(99999);
+    assert.equal(unknown, null);
+  });
+});
+
+describe('Walidator produktów', () => {
+  it('akceptuje poprawny obiekt produktu', () => {
+    assert.deepStrictEqual(validateProduct(baseProduct), baseProduct);
+  });
+
+  it('odrzuca duplikat ID oraz duplikat kodu w katalogu', () => {
+    assert.throws(() =>
+      validateProductsCatalog([
+        baseProduct,
+        { ...baseProduct, code: 'OTHER12345' },
+      ])
+    );
+
+    assert.throws(() =>
+      validateProductsCatalog([
+        baseProduct,
+        { ...baseProduct, id: 2 },
+      ])
+    );
+  });
+
+  it('odrzuca ujemną cenę oraz wartość 2147483648 w polach liczbowych', () => {
+    assert.throws(() => validateProduct({ ...baseProduct, price: -100 }));
+    assert.throws(() => validateProduct({ ...baseProduct, price: 2147483648 }));
+    assert.throws(() => validateProduct({ ...baseProduct, id: 2147483648 }));
+    assert.throws(() => validateProduct({ ...baseProduct, amount: 2147483648 }));
+  });
+
+  it('odrzuca niepoprawną datę ISO oraz rok 0000', () => {
+    assert.throws(() =>
+      validateProduct({ ...baseProduct, date: '2026-02-31T10:00:00.000Z' })
+    );
+    assert.throws(() =>
+      validateProduct({ ...baseProduct, date: '0000-01-01T00:00:00.000Z' })
+    );
+  });
+
+  it('odrzuca znak U+0000 w polach tekstowych', () => {
+    assert.throws(() =>
+      validateProduct({ ...baseProduct, name: 'Procesor\u0000' })
+    );
+  });
+});

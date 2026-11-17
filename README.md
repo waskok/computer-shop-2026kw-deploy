@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sklep Komputerowy – Lab 06
 
-## Getting Started
+Autor: Klaudiusz Waśko K05 
 
-First, run the development server:
+## 1. Środowisko
+* Node.js: `v24.19.0` 
+* npm: `11.6.1`
+* Next.js: `16.3.8`
+* React / React DOM: `19.2.8`
+* TypeScript: `5.9.3`
+* ESLint: `9.39.5`
+* tsx: `4.23.15`
 
+## 2. Uruchomienie i weryfikacja
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+npm run generate-data
+npm run lint
+npm run test
+npm run build
+npm run start
 ```
+**Wynik sprawdzeń:** `lint` (0 błędów), `test` - wszystkie testy zaliczone, `build` oraz `start` działają poprawnie - sprawdzono `/`, `/product-list`, `/basket`, `/order-history`, `/about` oraz `404`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Czym różnią się `page.tsx` i `layout.tsx`?**
+`page.tsx` definiuje unikalny widok dla konkretnego adresu URL, natomiast `layout.tsx` to wspólny szablon opakowujący podstrony, który nie montuje się od nowa przy zmianie trasy.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Czy do publicznej strony potrzeba osobnego layoutu?**
+Nie, wystarcza jeden główny `RootLayout` w `app/layout.tsx`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**Co w nawigacji przez `Link` pozostaje wspólne?**
+Wspólny pozostaje `RootLayout` (nagłówek, menu, stopka) oraz stan po stronie klienta – podmieniana jest wyłącznie zawartość `<main>`.
 
-## Learn More
+**Gdzie wykonuje się funkcja repozytorium?**
+Wyłącznie po stronie serwera w środowisku Node.js (chroniona przez `server-only`).
 
-To learn more about Next.js, take a look at the following resources:
+**Jakie dane trafiają do przeglądarki?**
+Wyrenderowany HTML oraz ładunek RSC zawierający wyłącznie przefiltrowaną i posortowaną tablicę produktów dla danego widoku.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Dlaczego import całego JSON do komponentu klienta zmienia architekturę?**
+Ponieważ dołącza cały plik danych do paczki JS wysyłanej do przeglądarki, zwiększa rozmiar bundla i przenosi filtrowanie oraz sortowanie na urządzenie użytkownika.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Czy `use client` wyklucza początkowe renderowanie HTML na serwerze?**
+Nie, komponenty z `use client` również są wstępnie renderowane do HTML na serwerze (SSR), a następnie przechodzą hydratację w przeglądarce.
 
-## Deploy on Vercel
+**Dlaczego brak funkcjonalności nie jest awarią?**
+Brak gotowego koszyka czy historii zamówień to zaplanowany stan aplikacji (placeholder), a nie nieoczekiwany wyjątek wykonania (runtime error).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Czy granica `error.tsx` przechwytuje błąd layoutu w tym samym segmencie?**
+Nie, ponieważ w drzewie komponentów `layout.tsx` znajduje się wyżej niż `error.tsx` z tego samego folderu (błąd layoutu złapie dopiero `error.tsx` nadrzędnego segmentu lub `global-error.tsx`).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Dlaczego widok „nie znaleziono” nie zawsze oznacza HTTP 404 w odpowiedzi strumieniowej?**
+Przy streamingu nagłówki HTTP ze statusem `200 OK` są wysyłane przed zakończeniem renderowania komponentów, więc późniejsze wywołanie `notFound()` może już tylko wstrzyknąć widok 404 i tag `noindex` do strumienia HTML.
+
+**Dlaczego awaria podczas prerenderowania (`build`) nie jest testem błędu obsługiwanego dopiero przy żądaniu?**
+Ponieważ przerywa proces kompilacji na etapie budowania statycznych stron, zanim aplikacja zostanie uruchomiona i zacznie obsługiwać rzeczywiste żądania HTTP w runtime.
