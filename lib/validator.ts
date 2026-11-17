@@ -3,6 +3,19 @@ import { Product, ProductType } from '@/types/product';
 const VALID_TYPES: ProductType[] = ['cpu', 'gpu', 'ram', 'disk'];
 const MAX_INT = 2147483647;
 
+export function parseProductId(rawId: string): number | null {
+  if (!/^[1-9]\d*$/.test(rawId)) {
+    return null;
+  }
+
+  const parsed = Number(rawId);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > MAX_INT) {
+    return null;
+  }
+
+  return parsed;
+}
+
 function isValidUnicodeString(value: unknown): value is string {
   return (
     typeof value === 'string' &&
