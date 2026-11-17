@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import './global.css';
-import LayoutStateExperiment from './LayoutStateExperiment';
 import MainNav from './MainNav';
 
 export const metadata: Metadata = {
@@ -28,7 +27,6 @@ export default function RootLayout({
           <main>{children}</main>
 
           <footer style={{ marginTop: '3rem', textAlign: 'center', opacity: 0.85 }}>
-            <LayoutStateExperiment />
             <p>&copy; 2026 Sklep Komputerowy. Politechnika Krakowska.</p>
           </footer>
         </div>

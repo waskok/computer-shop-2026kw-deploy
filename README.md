@@ -54,3 +54,33 @@ Przy streamingu nagłówki HTTP ze statusem `200 OK` są wysyłane przed zakońc
 
 **Dlaczego awaria podczas prerenderowania (`build`) nie jest testem błędu obsługiwanego dopiero przy żądaniu?**
 Ponieważ przerywa proces kompilacji na etapie budowania statycznych stron, zanim aplikacja zostanie uruchomiona i zacznie obsługiwać rzeczywiste żądania HTTP w runtime.
+
+**Czym różnią się błędny format identyfikatora, brak produktu i awaria?**
+Błędny format (`abc`, `0`, `-1`, `01`, poza zakresem) jest odrzucany walidacją przed odpytaniem repozytorium (`notFound()`), brak produktu oznacza poprawne ID nieobecne w danych (`null` → `notFound()`), a awaria to nieoczekiwany wyjątek serwera obsługiwany przez granicę błędu `error.tsx`, nigdy przez `notFound()`.
+
+**Dlaczego folder `[id]` nie oznacza sam w sobie, że strona zawsze renderuje się dopiero przy żądaniu?**
+Ponieważ użycie `generateStaticParams` pozwala Next.js wyrenderować wybrane ścieżki `[id]` statycznie już podczas `build`, zamiast dopiero przy żądaniu użytkownika.
+
+**Gdzie wykonują się odczyt danych i walidacja?**
+Wyłącznie po stronie serwera - w komponencie serwerowym strony, `generateMetadata` oraz module repozytorium chronionym przez `server-only`.
+
+**Dlaczego walidujemy adres mimo kontrolek ograniczających wybór?**
+Bo użytkownik może ręcznie edytować pasek adresu lub otworzyć zmodyfikowany link z dowolnymi parametrami poza kontrolkami formularza.
+
+**Co się stanie po przesłaniu tego samego klucza dwa razy?**
+Next.js przekazuje w `searchParams` tablicę wartości (`string[]`), co parser rozpoznaje jako powtórzony parametr, przywraca wartość domyślną i wyświetla krótki komunikat ostrzegawczy.
+
+**Dlaczego filtr w `useState` nie odtwarza widoku z udostępnionego linku?**
+Stan `useState` istnieje tylko lokalnie w pamięci przeglądarki i znika po odświeżeniu lub otwarciu linku na innym urządzeniu, podczas gdy URL jednoznacznie przenosi stan filtrów.
+
+**Co zachowuje nawigacja przez `Link`, a co pełne przeładowanie strony?**
+Nawigacja przez `Link` podmienia tylko zmienioną zawartość bez przeładowania dokumentu (zachowuje layout, stan klienta i historię Wstecz/Dalej), a pełne przeładowanie buduje stronę od zera (zachowuje wyłącznie stan zapisany w URL).
+
+**Dlaczego komponent z `use client` może otrzymać początkowy HTML z serwera?**
+Ponieważ Next.js wykonuje wstępne renderowanie (SSR) również dla komponentów klienckich, aby przeglądarka dostała gotowy HTML jeszcze przed hydratacją JS.
+
+**Czy wyróżnienie sekcji wymaga pobrania całego katalogu do przeglądarki?**
+Nie - komponent `MainNav` używa wyłącznie hooka `usePathname()` do odczytu bieżącej ścieżki URL i nie pobiera żadnych danych produktów.
+
+**Jak wygląda porównanie wejścia bezpośredniego vs `Link` w Network i dlaczego brak produktu może zwracać HTTP 200?**
+Wejście bezpośrednie pobiera pełny dokument HTML (`Document`), a przejście przez `Link` pobiera jedynie ładunek RSC (`?_rsc=...`). Przy streamingu z `loading.tsx` serwer wysyła nagłówki `200 OK` od razu, więc późniejsze wywołanie `notFound()` wstrzykuje widok błędu 404 i tag `noindex` do strumienia HTML zamiast zmieniać kod HTTP.
