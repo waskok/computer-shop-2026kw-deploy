@@ -2,7 +2,7 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { PrismaClient } from '../lib/generated/prisma/client';
+import type { OrderStatus, PrismaClient } from '../lib/generated/prisma/client';
 import { createScriptPrismaClient } from '../lib/prisma-script';
 import { computeNameSortKey } from '../lib/sort-key';
 import { validateProductsCatalog } from '../lib/validator';
@@ -31,6 +31,46 @@ const DEMO_CART_ITEMS: ReadonlyArray<{ productId: number; quantity: number }> =
     { productId: 1, quantity: 1 },
     { productId: 2, quantity: 2 },
   ];
+
+interface DemoOrderSpec {
+  orderNumber: string;
+  status: OrderStatus;
+  createdAt: string;
+  items: ReadonlyArray<{ productId: number; quantity: number }>;
+}
+
+export const DEMO_ORDERS: readonly DemoOrderSpec[] = [
+  {
+    orderNumber: 'ORD-2026-0001',
+    status: 'COMPLETED',
+    createdAt: '2026-10-05T10:15:00.000Z',
+    items: [
+      { productId: 1, quantity: 1 },
+      { productId: 3, quantity: 2 },
+    ],
+  },
+  {
+    orderNumber: 'ORD-2026-0002',
+    status: 'SHIPPED',
+    createdAt: '2026-10-12T14:30:00.000Z',
+    items: [{ productId: 2, quantity: 1 }],
+  },
+  {
+    orderNumber: 'ORD-2026-0003',
+    status: 'PAID',
+    createdAt: '2026-10-20T09:00:00.000Z',
+    items: [
+      { productId: 4, quantity: 2 },
+      { productId: 5, quantity: 1 },
+    ],
+  },
+  {
+    orderNumber: 'ORD-2026-0004',
+    status: 'CANCELLED',
+    createdAt: '2026-10-25T18:45:00.000Z',
+    items: [{ productId: 6, quantity: 3 }],
+  },
+];
 
 export async function seedCatalog(
   prisma: PrismaClient,
@@ -145,6 +185,74 @@ export async function seedDemoCart(
   });
 }
 
+export async function seedDemoOrders(
+  prisma: PrismaClient
+): Promise<{ ordersCount: number }> {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.upsert({
+      where: { id: DEMO_USER.id },
+      update: {
+        name: DEMO_USER.name,
+        email: DEMO_USER.email,
+        emailVerified: DEMO_USER.emailVerified,
+        image: DEMO_USER.image,
+      },
+      create: DEMO_USER,
+    });
+
+    for (const spec of DEMO_ORDERS) {
+      const existing = await tx.order.findUnique({
+        where: { orderNumber: spec.orderNumber },
+      });
+      if (existing) {
+        continue;
+      }
+
+      const productIds = spec.items.map((i) => i.productId);
+      const products = await tx.product.findMany({
+        where: { id: { in: productIds } },
+      });
+      const byId = new Map(products.map((p) => [p.id, p]));
+
+      let totalPrice = BigInt(0);
+      const itemData = spec.items.map((item) => {
+        const product = byId.get(item.productId);
+        if (!product) {
+          throw new Error(
+            `Brak produktu id=${item.productId} dla zamówienia ${spec.orderNumber}.`
+          );
+        }
+        const lineTotal = BigInt(product.price) * BigInt(item.quantity);
+        totalPrice += lineTotal;
+        return {
+          productId: product.id,
+          productName: product.name,
+          productCode: product.code,
+          unitPrice: product.price,
+          quantity: item.quantity,
+          lineTotal,
+        };
+      });
+
+      await tx.order.create({
+        data: {
+          orderNumber: spec.orderNumber,
+          status: spec.status,
+          totalPrice,
+          userId: user.id,
+          createdAt: new Date(spec.createdAt),
+          items: {
+            create: itemData,
+          },
+        },
+      });
+    }
+
+    const ordersCount = await tx.order.count({ where: { userId: user.id } });
+    return { ordersCount };
+  });
+}
+
 async function main() {
   const dataPath = path.join(process.cwd(), 'data', 'products.json');
   const rawJson = fs.readFileSync(dataPath, 'utf-8');
@@ -155,13 +263,14 @@ async function main() {
   try {
     const summary = await seedCatalog(prisma, parsed);
     const cartSummary = await seedDemoCart(prisma);
+    const ordersSummary = await seedDemoOrders(prisma);
     const sample = await prisma.product.findUnique({
       where: { id: 1 },
       include: { category: true },
     });
 
     console.log(
-      `Seed zakończony pomyślnie. Kategorie: ${summary.categoriesCount}, Produkty: ${summary.productsCount}, Pozycje koszyka demo: ${cartSummary.itemsCount}.`
+      `Seed zakończony pomyślnie. Kategorie: ${summary.categoriesCount}, Produkty: ${summary.productsCount}, Pozycje koszyka demo: ${cartSummary.itemsCount}, Zamówienia demo: ${ordersSummary.ordersCount}.`
     );
     if (sample) {
       console.log(

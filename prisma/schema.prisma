@@ -7,6 +7,15 @@ datasource db {
   provider = "postgresql"
 }
 
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
 model Category {
   id       Int       @id @default(autoincrement())
   code     String    @unique
@@ -26,8 +35,9 @@ model Product {
   image       String
 
   categoryId Int
-  category   Category   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   cartItems  CartItem[]
+  orderItems OrderItem[]
 
   @@index([categoryId])
 }
@@ -41,7 +51,8 @@ model User {
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @db.Timestamptz(3)
 
-  cart Cart?
+  cart   Cart?
+  orders Order[]
 }
 
 model Cart {
@@ -62,5 +73,35 @@ model CartItem {
   quantity  Int
 
   @@unique([cartId, productId])
+  @@index([productId])
+}
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  orderNumber String      @unique
+  status      OrderStatus @default(PENDING)
+  totalPrice  BigInt
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items       OrderItem[]
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+}
+
+model OrderItem {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   Int?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String
+  productCode String
+  unitPrice   Int
+  quantity    Int
+  lineTotal   BigInt
+
+  @@index([orderId])
   @@index([productId])
 }

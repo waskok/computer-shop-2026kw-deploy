@@ -10,7 +10,11 @@ import { createPrismaProductRepository } from '../prisma-repository';
 import { createRepository } from '../repository';
 import { computeNameSortKey } from '../sort-key';
 import { validateProductsCatalog } from '../validator';
-import { seedCatalog, seedDemoCart } from '../../prisma/seed';
+import {
+  seedCatalog,
+  seedDemoCart,
+  seedDemoOrders,
+} from '../../prisma/seed';
 import { updateProductAmount } from '../../scripts/update-stock';
 import type { Product } from '@/types/product';
 
@@ -69,7 +73,7 @@ async function resetTestDatabaseTables(
 ): Promise<void> {
   await assertConnectedToTestDb(prisma, expectedDbName);
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "CartItem", "Cart", "User", "Product", "Category" RESTART IDENTITY CASCADE;'
+    'TRUNCATE TABLE "OrderItem", "Order", "CartItem", "Cart", "User", "Product", "Category" RESTART IDENTITY CASCADE;'
   );
 }
 
@@ -440,5 +444,123 @@ describe('Testy integracyjne PostgreSQL + Prisma (odrębna baza testowa)', () =>
       where: { cartId: first.cartId },
     });
     assert.equal(remainingItems, 0);
+  });
+
+  it('utrwala 4 deterministyczne zamówienia ze snapshotem ceny, obsługuje BigInt, CHECK i SetNull przy usunięciu produktu', async () => {
+    await resetTestDatabaseTables(prisma, testDbName);
+    await seedCatalog(prisma, rawJsonData);
+
+    const first = await seedDemoOrders(prisma);
+    const second = await seedDemoOrders(prisma);
+    assert.equal(first.ordersCount, 4);
+    assert.equal(second.ordersCount, 4);
+
+    const orderBefore = await prisma.order.findUniqueOrThrow({
+      where: { orderNumber: 'ORD-2026-0001' },
+      include: { items: { orderBy: { id: 'asc' } } },
+    });
+    const product1ItemBefore = orderBefore.items.find((i) => i.productId === 1);
+    assert.ok(product1ItemBefore);
+
+    // Zmiana aktualnej ceny produktu NIE zmienia wartości zapisanego zamówienia (snapshot)
+    await prisma.product.update({
+      where: { id: 1 },
+      data: { price: 999999 },
+    });
+
+    const orderAfter = await prisma.order.findUniqueOrThrow({
+      where: { orderNumber: 'ORD-2026-0001' },
+      include: { items: { orderBy: { id: 'asc' } } },
+    });
+    const product1ItemAfter = orderAfter.items.find((i) => i.productId === 1);
+    assert.equal(orderAfter.totalPrice, orderBefore.totalPrice);
+    assert.equal(product1ItemAfter?.unitPrice, product1ItemBefore.unitPrice);
+    assert.equal(product1ItemAfter?.lineTotal, product1ItemBefore.lineTotal);
+
+    // Usunięcie produktu nie usuwa historii zamówień (SetNull + zachowany snapshot)
+    const category = await prisma.category.findUniqueOrThrow({
+      where: { code: 'cpu' },
+    });
+    const tempProduct = await prisma.product.create({
+      data: {
+        id: 2001,
+        code: 'TEMPORD001',
+        name: 'Tymczasowy CPU',
+        nameSortKey: computeNameSortKey('Tymczasowy CPU'),
+        description: 'Produkt do testu SetNull',
+        price: 2000000000,
+        amount: 5,
+        date: new Date('2026-10-01T10:00:00.000Z'),
+        image: '/images/products/cpu.webp',
+        categoryId: category.id,
+      },
+    });
+
+    // Zakres BigInt: 2_000_000_000 * 3 = 6_000_000_000 > INT4 max (2_147_483_647)
+    const bigLineTotal = BigInt(tempProduct.price) * BigInt(3);
+    const bigOrder = await prisma.order.create({
+      data: {
+        orderNumber: 'ORD-2026-BIGINT',
+        status: 'PAID',
+        totalPrice: bigLineTotal,
+        userId: orderBefore.userId,
+        items: {
+          create: [
+            {
+              productId: tempProduct.id,
+              productName: tempProduct.name,
+              productCode: tempProduct.code,
+              unitPrice: tempProduct.price,
+              quantity: 3,
+              lineTotal: bigLineTotal,
+            },
+          ],
+        },
+      },
+      include: { items: true },
+    });
+    assert.equal(bigOrder.totalPrice, BigInt('6000000000'));
+
+    await prisma.product.delete({ where: { id: tempProduct.id } });
+
+    const persistedOrder = await prisma.order.findUniqueOrThrow({
+      where: { id: bigOrder.id },
+      include: { items: true },
+    });
+    assert.equal(persistedOrder.items.length, 1);
+    assert.equal(persistedOrder.items[0].productId, null);
+    assert.equal(persistedOrder.items[0].productName, 'Tymczasowy CPU');
+    assert.equal(persistedOrder.items[0].productCode, 'TEMPORD001');
+    assert.equal(persistedOrder.items[0].unitPrice, 2000000000);
+    assert.equal(persistedOrder.items[0].lineTotal, BigInt('6000000000'));
+
+    // CHECK dodatniej ilości i nieujemnej ceny jednostkowej
+    await assert.rejects(() =>
+      prisma.orderItem.create({
+        data: {
+          orderId: bigOrder.id,
+          productId: null,
+          productName: 'Błędna ilość',
+          productCode: 'BADQTY0001',
+          unitPrice: 1000,
+          quantity: 0,
+          lineTotal: BigInt(0),
+        },
+      })
+    );
+
+    await assert.rejects(() =>
+      prisma.orderItem.create({
+        data: {
+          orderId: bigOrder.id,
+          productId: null,
+          productName: 'Ujemna cena',
+          productCode: 'BADPRC0001',
+          unitPrice: -100,
+          quantity: 1,
+          lineTotal: BigInt(-100),
+        },
+      })
+    );
   });
 });
