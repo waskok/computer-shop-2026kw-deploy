@@ -9,7 +9,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --conditions=react-server --test lib/__tests__/repository.test.ts",
-    "generate-data": "tsx scripts/generate-products.ts"
+    "generate-data": "tsx scripts/generate-products.ts",
+    "update-stock": "tsx scripts/update-stock.ts"
+
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

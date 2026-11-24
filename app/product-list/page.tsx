@@ -1,12 +1,11 @@
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { repository } from '@/lib/repository';
 import { formatPrice } from '@/lib/formatters';
 import { parseProductSearchParams, RawSearchParams } from '@/lib/search-params';
 import ProductFilters from './ProductFilters';
-
-export const dynamic = 'force-dynamic';
 
 interface ProductListPageProps {
   searchParams: Promise<RawSearchParams>;
@@ -15,6 +14,7 @@ interface ProductListPageProps {
 export default async function ProductListPage({
   searchParams,
 }: ProductListPageProps) {
+  await connection();
   const rawParams = await searchParams;
   const { criteria, warnings } = parseProductSearchParams(rawParams);
 

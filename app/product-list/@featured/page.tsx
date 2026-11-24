@@ -1,9 +1,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { repository } from '@/lib/repository';
 import { formatPrice } from '@/lib/formatters';
 
 export default async function FeaturedProductsSlot() {
+  await connection();
   const available = await repository.getProducts({
     stock: 'available',
     sort: 'name',

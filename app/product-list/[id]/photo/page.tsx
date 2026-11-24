@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 import { getProductByRawId } from '@/lib/product-queries';
 
 interface ProductPhotoPageProps {
@@ -11,6 +12,7 @@ interface ProductPhotoPageProps {
 export async function generateMetadata({
   params,
 }: ProductPhotoPageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const product = await getProductByRawId(id);
 
@@ -29,6 +31,7 @@ export async function generateMetadata({
 export default async function ProductPhotoPage({
   params,
 }: ProductPhotoPageProps) {
+  await connection();
   const { id } = await params;
   const product = await getProductByRawId(id);
 

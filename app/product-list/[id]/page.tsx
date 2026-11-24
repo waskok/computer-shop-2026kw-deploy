@@ -2,18 +2,9 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 import { getProductByRawId } from '@/lib/product-queries';
-import { repository } from '@/lib/repository';
 import { formatDate, formatPrice } from '@/lib/formatters';
-
-export const dynamicParams = true;
-
-export async function generateStaticParams() {
-  const products = await repository.getProducts({ sort: 'name' });
-  return products.slice(0, 5).map((product) => ({
-    id: String(product.id),
-  }));
-}
 
 interface ProductDetailsPageProps {
   params: Promise<{ id: string }>;
@@ -22,6 +13,7 @@ interface ProductDetailsPageProps {
 export async function generateMetadata({
   params,
 }: ProductDetailsPageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const product = await getProductByRawId(id);
 
@@ -40,6 +32,7 @@ export async function generateMetadata({
 export default async function ProductDetailsPage({
   params,
 }: ProductDetailsPageProps) {
+  await connection();
   const { id } = await params;
   const product = await getProductByRawId(id);
 

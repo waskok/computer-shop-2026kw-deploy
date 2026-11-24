@@ -16,6 +16,19 @@ export function parseProductId(rawId: string): number | null {
   return parsed;
 }
 
+export function parseNonNegativeInt(rawValue: string): number | null {
+  if (!/^(0|[1-9]\d*)$/.test(rawValue)) {
+    return null;
+  }
+
+  const parsed = Number(rawValue);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_INT) {
+    return null;
+  }
+
+  return parsed;
+}
+
 function isValidUnicodeString(value: unknown): value is string {
   return (
     typeof value === 'string' &&

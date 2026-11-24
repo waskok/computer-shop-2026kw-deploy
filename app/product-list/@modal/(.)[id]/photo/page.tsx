@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 import { getProductByRawId } from '@/lib/product-queries';
 import ImageModal from '../../ImageModal';
 
@@ -10,6 +11,7 @@ interface InterceptedPhotoModalProps {
 export default async function InterceptedProductPhotoModal({
   params,
 }: InterceptedPhotoModalProps) {
+  await connection();
   const { id } = await params;
   const product = await getProductByRawId(id);
 
