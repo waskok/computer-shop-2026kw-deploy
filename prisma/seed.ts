@@ -18,6 +18,20 @@ export const SEED_CATEGORIES: ReadonlyArray<{
   { code: 'disk', name: 'Dyski' },
 ];
 
+export const DEMO_USER = {
+  id: 'demo-user-1',
+  name: 'Jan Kowalski (Konto Demo)',
+  email: 'demo.user@computer-shop.local',
+  emailVerified: true,
+  image: null as string | null,
+};
+
+const DEMO_CART_ITEMS: ReadonlyArray<{ productId: number; quantity: number }> =
+  [
+    { productId: 1, quantity: 1 },
+    { productId: 2, quantity: 2 },
+  ];
+
 export async function seedCatalog(
   prisma: PrismaClient,
   rawProducts: unknown
@@ -88,6 +102,49 @@ export async function seedCatalog(
   );
 }
 
+export async function seedDemoCart(
+  prisma: PrismaClient
+): Promise<{ userId: string; cartId: number; itemsCount: number }> {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.upsert({
+      where: { id: DEMO_USER.id },
+      update: {
+        name: DEMO_USER.name,
+        email: DEMO_USER.email,
+        emailVerified: DEMO_USER.emailVerified,
+        image: DEMO_USER.image,
+      },
+      create: DEMO_USER,
+    });
+
+    const cart = await tx.cart.upsert({
+      where: { userId: user.id },
+      update: {},
+      create: { userId: user.id },
+    });
+
+    for (const item of DEMO_CART_ITEMS) {
+      await tx.cartItem.upsert({
+        where: {
+          cartId_productId: {
+            cartId: cart.id,
+            productId: item.productId,
+          },
+        },
+        update: { quantity: item.quantity },
+        create: {
+          cartId: cart.id,
+          productId: item.productId,
+          quantity: item.quantity,
+        },
+      });
+    }
+
+    const itemsCount = await tx.cartItem.count({ where: { cartId: cart.id } });
+    return { userId: user.id, cartId: cart.id, itemsCount };
+  });
+}
+
 async function main() {
   const dataPath = path.join(process.cwd(), 'data', 'products.json');
   const rawJson = fs.readFileSync(dataPath, 'utf-8');
@@ -97,13 +154,14 @@ async function main() {
 
   try {
     const summary = await seedCatalog(prisma, parsed);
+    const cartSummary = await seedDemoCart(prisma);
     const sample = await prisma.product.findUnique({
       where: { id: 1 },
       include: { category: true },
     });
 
     console.log(
-      `Seed zakończony pomyślnie. Kategorie: ${summary.categoriesCount}, Produkty: ${summary.productsCount}.`
+      `Seed zakończony pomyślnie. Kategorie: ${summary.categoriesCount}, Produkty: ${summary.productsCount}, Pozycje koszyka demo: ${cartSummary.itemsCount}.`
     );
     if (sample) {
       console.log(

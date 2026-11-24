@@ -10,7 +10,7 @@ import { createPrismaProductRepository } from '../prisma-repository';
 import { createRepository } from '../repository';
 import { computeNameSortKey } from '../sort-key';
 import { validateProductsCatalog } from '../validator';
-import { seedCatalog } from '../../prisma/seed';
+import { seedCatalog, seedDemoCart } from '../../prisma/seed';
 import { updateProductAmount } from '../../scripts/update-stock';
 import type { Product } from '@/types/product';
 
@@ -69,7 +69,7 @@ async function resetTestDatabaseTables(
 ): Promise<void> {
   await assertConnectedToTestDb(prisma, expectedDbName);
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "Product", "Category" RESTART IDENTITY CASCADE;'
+    'TRUNCATE TABLE "CartItem", "Cart", "User", "Product", "Category" RESTART IDENTITY CASCADE;'
   );
 }
 
@@ -393,5 +393,52 @@ describe('Testy integracyjne PostgreSQL + Prisma (odrębna baza testowa)', () =>
     } finally {
       await brokenClient.$disconnect();
     }
+  });
+
+  it('wymusza ograniczenia modelu koszyka (Cart.userId, para cartId/productId, CHECK 1..99, CASCADE)', async () => {
+    await resetTestDatabaseTables(prisma, testDbName);
+    await seedCatalog(prisma, rawJsonData);
+
+    const first = await seedDemoCart(prisma);
+    const second = await seedDemoCart(prisma);
+    assert.equal(first.cartId, second.cartId);
+    assert.equal(second.itemsCount, 2);
+
+    // Cart.userId jest unikalne
+    await assert.rejects(() =>
+      prisma.cart.create({ data: { userId: first.userId } })
+    );
+
+    // Para cartId/productId nie może się powtarzać
+    await assert.rejects(() =>
+      prisma.cartItem.create({
+        data: { cartId: first.cartId, productId: 1, quantity: 1 },
+      })
+    );
+
+    // CHECK (quantity BETWEEN 1 AND 99) odrzuca 0 i 100
+    await assert.rejects(() =>
+      prisma.cartItem.create({
+        data: { cartId: first.cartId, productId: 3, quantity: 0 },
+      })
+    );
+    await assert.rejects(() =>
+      prisma.cartItem.create({
+        data: { cartId: first.cartId, productId: 3, quantity: 100 },
+      })
+    );
+
+    // Poprawna wartość graniczna 99 przechodzi
+    const createdItem = await prisma.cartItem.create({
+      data: { cartId: first.cartId, productId: 3, quantity: 99 },
+    });
+    assert.equal(createdItem.quantity, 99);
+
+    // Usunięcie koszyka usuwa pozycje (ON DELETE CASCADE)
+    await prisma.cart.delete({ where: { id: first.cartId } });
+    const remainingItems = await prisma.cartItem.count({
+      where: { cartId: first.cartId },
+    });
+    assert.equal(remainingItems, 0);
   });
 });
