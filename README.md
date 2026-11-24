@@ -92,3 +92,57 @@ Nie - komponent `MainNav` używa wyłącznie hooka `usePathname()` do odczytu bi
 
 **Jak wygląda porównanie wejścia bezpośredniego vs `Link` w Network i dlaczego brak produktu może zwracać HTTP 200?**
 Wejście bezpośrednie pobiera pełny dokument HTML (`Document`), a przejście przez `Link` pobiera jedynie ładunek RSC (`?_rsc=...`). Przy streamingu z `loading.tsx` serwer wysyła nagłówki `200 OK` od razu, więc późniejsze wywołanie `notFound()` wstrzykuje widok błędu 404 i tag `noindex` do strumienia HTML zamiast zmieniać kod HTTP.
+
+**Jakie zmienne są w `.env.example` i czym różni się `migrate dev` od `migrate deploy`?**
+`.env.example` zawiera `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `DATABASE_URL` (wymagane też przez `prisma generate`) i `DATABASE_URL_TEST` (baza testowa z sufiksem `_test`). `migrate dev` tworzy nowe migracje w lokalnym developmencie, a `migrate deploy` nakłada wyłącznie istniejące migracje bez resetu danych.
+
+**Jak zamapowano model, sortowanie, politykę renderowania i jak wypadły testy trwałości?**
+`Category` 1:N `Product` (`nameSortKey` z `COLLATE "C"`, `date` `Timestamptz(3)`, FK `RESTRICT`, SQL `CHECK`); adaptery JSON i Prisma dają 100% identyczną kolejność i dane (`test:all` 30/30, dwukrotny seed bez duplikatów). Usunięto `generateStaticParams` i dodano `await connection()` na liście, szczegółach i metadanych (`ƒ`), zmiana `amount` przez `update-stock` przetrwa restart bazy i `npm run start`, a zatrzymana baza wywołuje `error.tsx`.
+
+**Czym różnią się kontener, wolumen i baza?**
+Kontener to ulotny proces `postgres:17`, wolumen (`postgres_data`) trzyma pliki na dysku poza kontenerem, a baza (`computer_shop`) to logiczna struktura tabel wewnątrz PostgreSQL.
+
+**Dlaczego `localhost` ma inne znaczenie na hoście i wewnątrz kontenera?**
+Na hoście `localhost` wskazuje lokalny komputer ze zmapowanym portem `5432`, a wewnątrz kontenera wyłącznie ten sam kontener.
+
+**Co potwierdza test gotowości (`healthcheck`), a czego jeszcze nie sprawdza?**
+`pg_isready` potwierdza, że PostgreSQL przyjmuje połączenia, ale nie sprawdza, czy nałożono migracje i wgrano dane seeda.
+
+**Co robi konfiguracja CLI, generator i adapter uruchomieniowy?**
+`prisma.config.ts` konfiguruje CLI (ścieżki, seed, `DATABASE_URL`), generator tworzy kod klienta w `lib/generated/prisma`, a adapter (`@prisma/adapter-pg` + `pg`) wykonuje zapytania SQL w runtime.
+
+**Dlaczego typy klienta nie potwierdzają poprawności danych od użytkownika?**
+Typy TypeScript działają tylko podczas kompilacji, więc dane z URL, JSON i CLI trzeba walidować jawnie w runtime.
+
+**Jak sprawdzisz, że moduł bazy nie trafia do przeglądarki?**
+`lib/prisma.ts` ma `server-only` (błąd builda w `'use client'`), `DATABASE_URL` nie ma `NEXT_PUBLIC_`, a w bundlach `.next/static` nie ma `pg` ani `prisma`.
+
+**Czym różnią się migracja, generowanie klienta i seed?**
+Migracja zmienia schemat bazy (SQL), `prisma generate` buduje lokalny kod klienta TS, a seed ładuje początkowe dane.
+
+**Co oznacza powtarzalność seeda?**
+Wielokrotne uruchomienie `prisma db seed` daje ten sam stan bazy (4 kategorie, 100 produktów, 1 użytkownik/koszyk, 4 zamówienia) bez duplikatów.
+
+**Dlaczego transakcja importu nie zastępuje walidacji całego pliku?**
+Transakcja zapewnia atomowość zapisu, ale dopiero walidacja przed nią odrzuca od razu błędny plik (np. duplikat ID, złą datę czy `U+0000`).
+
+**Co po zmianie adaptera pozostaje częścią kontraktu repozytorium?**
+Interfejs `ProductRepository`, obiekt domenowy `Product` (bez `nameSortKey`), daty ISO z milisekundami, obsługa stanu `0`, zwrot `null` dla brakującego/błędnego ID i wyjątek przy awarii bazy.
+
+**Które ograniczenia działają także przy zapisie poza aplikacją?**
+Wszystkie ograniczenia SQL z migracji: PK, `UNIQUE`, FK (`RESTRICT`/`CASCADE`/`SET NULL`), `NOT NULL` i `CHECK`.
+
+**Dlaczego poprawny zapis nie gwarantuje, że buforowana strona od razu go pokaże?**
+Bo statyczna lub cache'owana strona zwraca stary snapshot zamiast pytać bazę — dlatego widoki katalogu i szczegółów używają `await connection()`.
+
+**Rozszerzenie 1 – Model koszyka:**
+Dodano `User` (pola zgodne z Better Auth bez hasła), `Cart` (`userId @unique`, `Cascade`) i `CartItem` (`@@unique([cartId, productId])`, `Cascade` po koszyku, `Restrict` po produkcie, SQL `CHECK (quantity BETWEEN 1 AND 99)`).
+
+**Rozszerzenie 2 – Historia zamówień:**
+Dodano `Order`, `OrderItem`, enum `OrderStatus`, 4 deterministyczne zamówienia (`ORD-2026-0001..0004`), kwoty w groszach (`BigInt` na sumach), SQL `CHECK` oraz `productId Int?` (`SetNull`) z pełnym snapshotem produktu — zmiana ceny ani usunięcie produktu nie zmienia historii.
+
+**Rozszerzenie 3 – Indeksy i zapytania (`benchmark:index`):**
+Dla `WHERE categoryId = 2 AND amount = 0 ORDER BY date DESC, id ASC` na 50 000 rekordach indeks `("categoryId", "amount", "date" DESC, "id" ASC)` przyspieszył zapytanie z `4.586 ms` (`1113` buforów) do `1.321 ms` (`631` buforów); indeks zajmuje `2008 kB` (tabela `8816 kB`) i zwiększa koszt zapisów, a przy 100 rekordach PostgreSQL i tak wybiera `Seq Scan` (`0.051 ms`, 3 strony), więc nie dodano go na stałe.
+
+**Rozszerzenie 4 – Zapis współbieżny (`test:concurrency`):**
+Atomowy warunkowy `UPDATE` (`updateMany` z `amount >= qty` i `decrement`) pod `READ COMMITTED` — w 5/5 rund wyścigu 2 klientów o ostatnią sztukę wygrała dokładnie 1 próba (stan końcowy `0`); przy ewentualnym `SERIALIZABLE` w checkoutcie wymagana jest obsługa konfliktu `40001`/`P2034` z ponawianiem i ponowny test transakcji.
