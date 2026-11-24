@@ -1,4 +1,4 @@
-# Sklep Komputerowy – Lab 06
+# Sklep Komputerowy – Lab 08
 
 Autor: Klaudiusz Waśko K05 
 
@@ -13,6 +13,11 @@ Autor: Klaudiusz Waśko K05
 * Tailwind CSS: `4.3.5`
 * @tailwindcss/postcss: `4.3.5`
 * PostCSS: `8.5.33`
+* Docker / Docker Compose: `29.8.2` / `v5.6.0`
+* Baza danych: obraz `postgres:17` (`PostgreSQL 17.12`)
+* Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`): `7.10.1`
+* pg / @types/pg: `8.23.1`
+* dotenv: `18.0.10`
 
 ## 2. Uruchomienie i weryfikacja
 ```bash
