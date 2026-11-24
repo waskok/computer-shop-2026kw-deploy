@@ -8,6 +8,7 @@ import {
 } from '../validator';
 import { parseProductSearchParams } from '../search-params';
 import { getNavAriaCurrent } from '../navigation';
+import { parseCatalogSlug } from '../catalog-slug';
 import { Product } from '@/types/product';
 
 const baseProduct: Product = {
@@ -289,5 +290,30 @@ describe('Dopasowanie aktywnej sekcji nawigacji', () => {
       getNavAriaCurrent('/product-list2/42', '/product-list'),
       undefined
     );
+  });
+});
+
+describe('Parsowanie segmentów wieloczęściowych /catalog', () => {
+  it('obsługuje pusty slug (/catalog), poprawną kategorię oraz produkt w kategorii', () => {
+    assert.deepStrictEqual(parseCatalogSlug(undefined), { kind: 'index' });
+    assert.deepStrictEqual(parseCatalogSlug([]), { kind: 'index' });
+    assert.deepStrictEqual(parseCatalogSlug(['cpu']), {
+      kind: 'category',
+      type: 'cpu',
+    });
+    assert.deepStrictEqual(parseCatalogSlug(['gpu', '14']), {
+      kind: 'product',
+      type: 'gpu',
+      id: 14,
+    });
+  });
+
+  it('odrzuca nieznaną kategorię, błędne ID lub za dużą liczbę segmentów', () => {
+    assert.deepStrictEqual(parseCatalogSlug(['monitor']), { kind: 'invalid' });
+    assert.deepStrictEqual(parseCatalogSlug(['cpu', 'abc']), { kind: 'invalid' });
+    assert.deepStrictEqual(parseCatalogSlug(['cpu', '0']), { kind: 'invalid' });
+    assert.deepStrictEqual(parseCatalogSlug(['cpu', '1', 'extra']), {
+      kind: 'invalid',
+    });
   });
 });

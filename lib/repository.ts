@@ -67,4 +67,4 @@ export function createRepository(
 }
 
 const validatedCatalog: Product[] = validateProductsCatalog(productsData);
-export const repository: ProductRepository = createRepository(validatedCatalog, 500);
+export const repository: ProductRepository = createRepository(validatedCatalog, 0);
