@@ -10,62 +10,14 @@ import { createPrismaProductRepository } from '../prisma-repository';
 import { createRepository } from '../repository';
 import { computeNameSortKey } from '../sort-key';
 import { validateProductsCatalog } from '../validator';
-import {
-  seedCatalog,
-  seedDemoCart,
-  seedDemoOrders,
-} from '../../prisma/seed';
+import { seedCatalog, seedDemoCart, seedDemoOrders } from '../../prisma/seed';
 import { updateProductAmount } from '../../scripts/update-stock';
+import { reserveProductStockAtomic } from '../stock-reservation';
+import {
+  assertConnectedToTestDb,
+  assertSafeTestDatabaseUrl,
+} from '../test-db-guard';
 import type { Product } from '@/types/product';
-
-function assertSafeTestDatabaseUrl(
-  testUrl: string | undefined,
-  devUrl: string | undefined
-): { url: string; dbName: string } {
-  if (!testUrl) {
-    throw new Error(
-      'Brak zmiennej DATABASE_URL_TEST. Ustaw odrębną lokalną bazę testową w .env (np. computer_shop_test).'
-    );
-  }
-
-  if (devUrl && testUrl === devUrl) {
-    throw new Error(
-      'DATABASE_URL_TEST nie może wskazywać tej samej bazy co DATABASE_URL.'
-    );
-  }
-
-  const parsed = new URL(testUrl);
-  const allowedHosts = new Set(['localhost', '127.0.0.1']);
-  if (!allowedHosts.has(parsed.hostname)) {
-    throw new Error(
-      `Testy integracyjne mogą działać wyłącznie na lokalnej bazie (otrzymano host: ${parsed.hostname}).`
-    );
-  }
-
-  const dbName = parsed.pathname.replace(/^\//, '');
-  if (!dbName || !dbName.endsWith('_test')) {
-    throw new Error(
-      `Nazwa bazy testowej musi kończyć się na "_test" (otrzymano: "${dbName}").`
-    );
-  }
-
-  return { url: testUrl, dbName };
-}
-
-async function assertConnectedToTestDb(
-  prisma: PrismaClient,
-  expectedDbName: string
-): Promise<void> {
-  const rows = await prisma.$queryRaw<Array<{ current_database: string }>>`
-    SELECT current_database()
-  `;
-  const currentDb = rows[0]?.current_database;
-  if (currentDb !== expectedDbName) {
-    throw new Error(
-      `Połączono z bazą "${String(currentDb)}", a oczekiwano bazy testowej "${expectedDbName}". Przerywam przed czyszczeniem.`
-    );
-  }
-}
 
 async function resetTestDatabaseTables(
   prisma: PrismaClient,
@@ -562,5 +514,36 @@ describe('Testy integracyjne PostgreSQL + Prisma (odrębna baza testowa)', () =>
         },
       })
     );
+  });
+
+  it('atomowo rezerwuje ostatnią sztukę: z dwóch równoległych prób dokładnie jedna wygrywa', async () => {
+    await resetTestDatabaseTables(prisma, testDbName);
+    await seedCatalog(prisma, rawJsonData);
+
+    await prisma.product.update({
+      where: { id: 1 },
+      data: { amount: 1 },
+    });
+
+    const clientA = createScriptPrismaClient(testDatabaseUrl);
+    const clientB = createScriptPrismaClient(testDatabaseUrl);
+
+    try {
+      const [resA, resB] = await Promise.all([
+        reserveProductStockAtomic(clientA, 1, 1),
+        reserveProductStockAtomic(clientB, 1, 1),
+      ]);
+
+      const successes = [resA, resB].filter((r) => r.reserved).length;
+      assert.equal(successes, 1);
+
+      const finalRow = await prisma.product.findUniqueOrThrow({
+        where: { id: 1 },
+        select: { amount: true },
+      });
+      assert.equal(finalRow.amount, 0);
+    } finally {
+      await Promise.all([clientA.$disconnect(), clientB.$disconnect()]);
+    }
   });
 });
