@@ -9,6 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --conditions=react-server --test lib/__tests__/repository.test.ts",
+    "test:integration": "tsx --conditions=react-server --test lib/__tests__/repository.integration.test.ts",
+    "test:all": "tsx --conditions=react-server --test lib/__tests__/repository.test.ts lib/__tests__/repository.integration.test.ts",
     "generate-data": "tsx scripts/generate-products.ts",
     "update-stock": "tsx scripts/update-stock.ts"
 
