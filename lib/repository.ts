@@ -2,11 +2,9 @@ import 'server-only';
 import { Product, ProductCriteria, ProductRepository } from '@/types/product';
 import productsData from '@/data/products.json';
 import { validateProductsCatalog } from './validator';
+import { getSortKeyBuffer } from './sort-key';
 
-export function getSortKey(name: string): Buffer {
-  const normalized = name.normalize('NFC').toLowerCase().normalize('NFC');
-  return Buffer.from(normalized, 'utf-8');
-}
+export const getSortKey = getSortKeyBuffer;
 
 export function createRepository(
   initialCatalog: readonly Product[],
