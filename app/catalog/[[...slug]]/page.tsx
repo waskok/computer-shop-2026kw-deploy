@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 import { repository } from '@/lib/repository';
 import { parseCatalogSlug } from '@/lib/catalog-slug';
 import { formatDate, formatPrice } from '@/lib/formatters';
@@ -23,6 +24,7 @@ interface CatalogPageProps {
 export async function generateMetadata({
   params,
 }: CatalogPageProps): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const parsed = parseCatalogSlug(slug);
 
@@ -52,6 +54,7 @@ export async function generateMetadata({
 export default async function CatalogCatchAllPage({
   params,
 }: CatalogPageProps) {
+  await connection();
   const { slug } = await params;
   const parsed = parseCatalogSlug(slug);
 
@@ -135,9 +138,12 @@ export default async function CatalogCatchAllPage({
         <h1 className="text-2xl font-bold">
           {selectedType
             ? `Katalog: ${CATEGORY_LABELS[selectedType]}`
-            : 'Katalog według kategorii'}
+            : 'Katalog według kategorii (/catalog)'}
         </h1>
-        
+        <p className="mt-1 text-slate-300">
+          Widok oparty o opcjonalny segment wieloczęściowy{' '}
+          <code>[[...slug]]</code>.
+        </p>
       </div>
 
       <nav aria-label="Kategorie katalogu" className="flex flex-wrap gap-2">

@@ -1,12 +1,10 @@
 import 'server-only';
 import { Product, ProductCriteria, ProductRepository } from '@/types/product';
-import productsData from '@/data/products.json';
-import { validateProductsCatalog } from './validator';
+import { getPrisma } from './prisma';
+import { createPrismaProductRepository } from './prisma-repository';
+import { getSortKeyBuffer } from './sort-key';
 
-export function getSortKey(name: string): Buffer {
-  const normalized = name.normalize('NFC').toLowerCase().normalize('NFC');
-  return Buffer.from(normalized, 'utf-8');
-}
+export const getSortKey = getSortKeyBuffer;
 
 export function createRepository(
   initialCatalog: readonly Product[],
@@ -66,5 +64,5 @@ export function createRepository(
   };
 }
 
-const validatedCatalog: Product[] = validateProductsCatalog(productsData);
-export const repository: ProductRepository = createRepository(validatedCatalog, 0);
+export const repository: ProductRepository =
+  createPrismaProductRepository(getPrisma);
