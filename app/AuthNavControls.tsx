@@ -2,13 +2,20 @@
 
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { authClient, signInWithGitHub, signOutUser } from '@/lib/auth-client';
+import {
+  authClient,
+  revokeAllUserSessions,
+  signInWithGitHub,
+  signOutUser,
+} from '@/lib/auth-client';
 
 export default function AuthNavControls() {
   const { data: session, isPending } = authClient.useSession();
   const pathname = usePathname();
   const router = useRouter();
-  const [busyAction, setBusyAction] = useState<'in' | 'out' | null>(null);
+  const [busyAction, setBusyAction] = useState<'in' | 'out' | 'out-all' | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
 
   async function handleSignIn() {
@@ -43,8 +50,25 @@ export default function AuthNavControls() {
     }
   }
 
+  async function handleSignOutAll() {
+    setError(null);
+    setBusyAction('out-all');
+    try {
+      const result = await revokeAllUserSessions();
+      if (result?.error) {
+        setError('Nie udało się unieważnić wszystkich sesji.');
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setError('Nie udało się unieważnić wszystkich sesji.');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
+    <div className="flex flex-wrap items-center gap-2.5 text-sm">
       {isPending ? (
         <span className="text-slate-400">Sprawdzanie sesji...</span>
       ) : session?.user ? (
@@ -62,6 +86,16 @@ export default function AuthNavControls() {
             className="cursor-pointer rounded-md border border-slate-500 bg-slate-800 px-3 py-1.5 font-semibold text-slate-100 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busyAction === 'out' ? 'Wylogowywanie...' : 'Wyloguj'}
+          </button>
+          <button
+            type="button"
+            onClick={handleSignOutAll}
+            disabled={busyAction !== null}
+            className="cursor-pointer rounded-md border border-red-400/70 bg-red-950/60 px-3 py-1.5 font-semibold text-red-100 transition hover:bg-red-900/70 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {busyAction === 'out-all'
+              ? 'Unieważnianie...'
+              : 'Wyloguj wszędzie'}
           </button>
         </>
       ) : (

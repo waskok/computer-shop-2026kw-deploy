@@ -1,4 +1,4 @@
-# Sklep Komputerowy – Lab 08
+# Sklep Komputerowy – Lab 09
 
 Autor: Klaudiusz Waśko K05 
 
@@ -146,3 +146,36 @@ Dla `WHERE categoryId = 2 AND amount = 0 ORDER BY date DESC, id ASC` na 50 000 r
 
 **Rozszerzenie 4 – Zapis współbieżny (`test:concurrency`):**
 Atomowy warunkowy `UPDATE` (`updateMany` z `amount >= qty` i `decrement`) pod `READ COMMITTED` — w 5/5 rund wyścigu 2 klientów o ostatnią sztukę wygrała dokładnie 1 próba (stan końcowy `0`); przy ewentualnym `SERIALIZABLE` w checkoutcie wymagana jest obsługa konfliktu `40001`/`P2034` z ponawianiem i ponowny test transakcji.
+
+**Jaka jest konfiguracja OAuth, migracje i miejsce ustalania właściciela z sesji (Lab 09)?**
+GitHub OAuth App (`http://localhost:3000`, callback `http://localhost:3000/api/auth/callback/github`, zakres `read:user` i `user:email`, zmienne w `.env.example` bez `NEXT_PUBLIC_`). Migracje: `auth_models` (`Session`, `Account`, `Verification` powiązane z `User` z Lab 08) oraz `order_idempotency` (`Order.idempotencyKey` z `UNIQUE (userId, idempotencyKey)` i SQL `CHECK`). Właściciela z sesji serwera ustalają `lib/session.ts` (`getCurrentSession` przez `auth.api.getSession({ headers: await headers() })`) oraz `lib/cart-protected.ts` (`resolveAuthenticatedUserId`) i `lib/orders-protected.ts`.
+
+**Jaki jest kontrakt koszyka, polityka ilości, wynik testów A/B i ograniczenia?**
+Operacje: `getMyCart`, atomowe `addProduct` (`INSERT ... ON CONFLICT DO UPDATE`), `setQuantity` (`FOR UPDATE`) i `removeItem` (`deleteMany` z `userId`); koszyk tworzony jest przy pierwszym zapisie, nie rezerwuje stanu, przyjmuje ilość `1..99` i `<= Product.amount` (`0` jest błędem), a ceny/sumy liczy na serwerze w dokładnych groszach (`BigInt`). Testy na `computer_shop_test` potwierdziły izolację A/B (podmiana `itemId` B daje `NOT_FOUND` i nie zmienia koszyka B), odmowę bez sesji / z fałszywym cookie / po unieważnieniu sesji, równoległe `addProduct` i `CHECK 0/100`. Ograniczenia: lokalny HTTP `localhost:3000` (HTTPS w Lab 10), brak płatności i operacji administratora.
+
+**Co potwierdza dostawca OAuth, a co musi sprawdzić sklep?**
+GitHub potwierdza wyłącznie tożsamość użytkownika (uwierzytelnianie), natomiast sklep sam tworzy sesję w bazie i przy każdej operacji sprawdza uprawnienia oraz własność zasobów (autoryzację).
+
+**Czym różnią się identyfikator konta GitHub, ID użytkownika w bazie i token sesji?**
+ID GitHub (`Account.accountId`) to zewnętrzny numer konta u dostawcy, ID użytkownika (`User.id`) to wewnętrzny klucz właściciela w bazie sklepu, a token sesji (`Session.token`) to tymczasowy sekret z ciasteczka potwierdzający aktywne logowanie.
+
+**Dlaczego poprawny callback nie wystarcza do autoryzowania koszyka?**
+Bo callback potwierdza tylko moment logowania, a przy późniejszych żądaniach do koszyka serwer musi osobno zweryfikować ważność sesji w bazie i sprawdzić, czy modyfikowany zasób należy do `session.user.id`.
+
+**Dlaczego limit ilości w koszyku nie zapewnia dostępności podczas zakupu?**
+Bo koszyk nie rezerwuje towaru ani nie zmniejsza `Product.amount`, więc stan magazynowy może spaść między dodaniem do koszyka a finalizacją zakupu.
+
+**Co wymusza unikalna para kluczy i dlaczego nie zastępuje kontroli właściciela?**
+`@@unique([cartId, productId])` zapobiega duplikatom tego samego produktu w jednym koszyku, ale nie sprawdza, czy dany `cartId` należy do aktualnie zalogowanego użytkownika.
+
+**Dlaczego cena przesłana przez przeglądarkę nie jest wiarygodna?**
+Bo użytkownik może dowolnie zmodyfikować żądanie HTTP lub pola formularza, dlatego ceny i sumy zawsze muszą być odczytywane i liczone na serwerze z bazy danych.
+
+**Dlaczego `use server` nie oznacza automatycznie autoryzacji?**
+Bo `'use server'` wystawia publicznie wywoływalny endpoint HTTP dla akcji — bez jawnego sprawdzenia sesji i właściciela w środku funkcji może go wywołać każdy.
+
+**Jak użytkownik może wywołać akcję mimo ukrytego przycisku?**
+Może wysłać bezpośrednie żądanie `POST` z DevTools, `fetch` lub `curl` z identyfikatorem akcji i zmodyfikowanym ciałem żądania, całkowicie omijając interfejs UI.
+
+**Co się stanie przy podmianie `itemId` na pozycję innej osoby?**
+Zapytanie w bazie jest ograniczone jednocześnie do `id = itemId` i `cart.userId = session.user.id`, więc serwer nie modyfikuje cudzego koszyka i zwraca identyczną bezpieczną odmowę (`NOT_FOUND`) jak dla nieistniejącego ID.

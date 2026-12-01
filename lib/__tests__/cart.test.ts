@@ -8,6 +8,8 @@ import {
 import { sanitizeCallbackPath } from '../auth-paths';
 import { formatPrice } from '../formatters';
 import { createProtectedCartHandlers } from '../cart-protected';
+import { createProtectedOrderHandlers } from '../orders-protected';
+import { parseIdempotencyKey, parseOrderId } from '../order-types';
 import type { PrismaClient } from '../generated/prisma/client';
 
 describe('Walidacja koszyka', () => {
@@ -47,9 +49,31 @@ describe('Walidacja koszyka', () => {
   });
 });
 
+describe('Walidacja zamówień i klucza żądania', () => {
+  it('akceptuje poprawne ID zamówienia i klucz idempotencji oraz odrzuca błędne', () => {
+    assert.equal(parseOrderId(1), 1);
+    assert.equal(parseOrderId('25'), 25);
+    assert.equal(parseOrderId(0), null);
+    assert.equal(parseOrderId(-2), null);
+    assert.equal(parseOrderId('01'), null);
+    assert.equal(parseOrderId('abc'), null);
+
+    assert.equal(
+      parseIdempotencyKey('550e8400-e29b-41d4-a716-446655440000'),
+      '550e8400-e29b-41d4-a716-446655440000'
+    );
+    assert.equal(parseIdempotencyKey('short'), null);
+    assert.equal(parseIdempotencyKey('   '), null);
+    assert.equal(parseIdempotencyKey('bad key with spaces'), null);
+    assert.equal(parseIdempotencyKey(12345678), null);
+  });
+});
+
 describe('Walidacja ścieżki powrotu po logowaniu', () => {
   it('przepuszcza wyłącznie znane ścieżki aplikacji i blokuje zewnętrzne URL', () => {
     assert.equal(sanitizeCallbackPath('/basket'), '/basket');
+    assert.equal(sanitizeCallbackPath('/order-history'), '/order-history');
+    assert.equal(sanitizeCallbackPath('/order-history/5'), '/order-history/5');
     assert.equal(sanitizeCallbackPath('/product-list/12'), '/product-list/12');
     assert.equal(
       sanitizeCallbackPath('/product-list?type=gpu&sort=newest'),
@@ -69,43 +93,45 @@ describe('Formatowanie kwot w dokładnych groszach', () => {
   it('formatuje liczby całkowite oraz wartości BigInt powyżej zakresu INT4', () => {
     assert.equal(formatPrice(0), '0,00\u00A0zł');
     assert.equal(formatPrice('183611'), '1836,11\u00A0zł');
-    assert.equal(formatPrice(BigInt('6000000000')), '60\u00A0000\u00A0000,00\u00A0zł');
+    assert.equal(
+      formatPrice(BigInt('6000000000')),
+      '60\u00A0000\u00A0000,00\u00A0zł'
+    );
   });
 });
 
-describe('Warstwa chroniona koszyka bez sesji', () => {
+describe('Warstwa chroniona koszyka i zamówień bez sesji', () => {
   it('odmawia dostępu do wszystkich operacji bez wywoływania klienta bazy', async () => {
     let prismaCalled = false;
-    const handlers = createProtectedCartHandlers({
+    const fakeGetPrisma = () => {
+      prismaCalled = true;
+      throw new Error('Prisma nie powinna zostać wywołana bez sesji');
+    };
+
+    const cartHandlers = createProtectedCartHandlers({
       getSession: async () => null,
-      getPrisma: () => {
-        prismaCalled = true;
-        throw new Error('Prisma nie powinna zostać wywołana bez sesji');
-      },
+      getPrisma: fakeGetPrisma,
+    });
+    const orderHandlers = createProtectedOrderHandlers({
+      getSession: async () => null,
+      getPrisma: fakeGetPrisma,
     });
 
-    const readRes = await handlers.getMyCart();
-    assert.equal(readRes.ok, false);
-    if (!readRes.ok) {
-      assert.equal(readRes.code, 'UNAUTHORIZED');
-    }
+    const results = await Promise.all([
+      cartHandlers.getMyCart(),
+      cartHandlers.addProduct(1),
+      cartHandlers.setQuantity(1, 2),
+      cartHandlers.removeItem(1),
+      orderHandlers.checkout('req-key-12345678'),
+      orderHandlers.getMyOrders(),
+      orderHandlers.getMyOrderById(1),
+    ]);
 
-    const addRes = await handlers.addProduct(1);
-    assert.equal(addRes.ok, false);
-    if (!addRes.ok) {
-      assert.equal(addRes.code, 'UNAUTHORIZED');
-    }
-
-    const setRes = await handlers.setQuantity(1, 2);
-    assert.equal(setRes.ok, false);
-    if (!setRes.ok) {
-      assert.equal(setRes.code, 'UNAUTHORIZED');
-    }
-
-    const delRes = await handlers.removeItem(1);
-    assert.equal(delRes.ok, false);
-    if (!delRes.ok) {
-      assert.equal(delRes.code, 'UNAUTHORIZED');
+    for (const res of results) {
+      assert.equal(res.ok, false);
+      if (!res.ok) {
+        assert.equal(res.code, 'UNAUTHORIZED');
+      }
     }
 
     assert.equal(prismaCalled, false);

@@ -16,3 +16,12 @@ export async function signInWithGitHub(callbackPath = '/basket') {
 export async function signOutUser() {
   return authClient.signOut();
 }
+
+export async function revokeAllUserSessions() {
+  const revoked = await authClient.revokeSessions();
+  if (revoked?.error) {
+    return revoked;
+  }
+  await authClient.signOut().catch(() => undefined);
+  return revoked;
+}

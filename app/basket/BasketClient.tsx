@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  checkoutAction,
   removeCartItemAction,
   setCartItemQuantityAction,
 } from '@/app/basket/actions';
@@ -15,12 +16,27 @@ interface BasketClientProps {
   initialCart: CartSummaryView;
 }
 
+function createRequestKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 export default function BasketClient({ initialCart }: BasketClientProps) {
   const router = useRouter();
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [itemErrors, setItemErrors] = useState<Record<number, string>>({});
   const [pendingIds, setPendingIds] = useState<Record<number, 'save' | 'remove'>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [checkoutKey, setCheckoutKey] = useState<string>(() => createRequestKey());
+  const [checkoutPending, setCheckoutPending] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<{
+    id: number;
+    orderNumber: string;
+    totalPrice: string;
+  } | null>(null);
 
   function setItemPending(itemId: number, mode: 'save' | 'remove' | null) {
     setPendingIds((prev) => {
@@ -48,6 +64,7 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
     const numericValue = rawValue === '' ? Number.NaN : Number(rawValue);
 
     setFeedback(null);
+    setCheckoutError(null);
     clearItemError(itemId);
     setItemPending(itemId, 'save');
 
@@ -59,6 +76,7 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
           delete next[itemId];
           return next;
         });
+        setCheckoutKey(createRequestKey());
         setFeedback(result.message);
         router.refresh();
       } else {
@@ -79,6 +97,7 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
 
   async function handleRemove(itemId: number) {
     setFeedback(null);
+    setCheckoutError(null);
     clearItemError(itemId);
     setItemPending(itemId, 'remove');
 
@@ -90,6 +109,7 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
           delete next[itemId];
           return next;
         });
+        setCheckoutKey(createRequestKey());
         setFeedback(result.message);
         router.refresh();
       } else {
@@ -108,22 +128,78 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
     }
   }
 
+  async function handleCheckout() {
+    setCheckoutPending(true);
+    setCheckoutError(null);
+    setFeedback(null);
+
+    try {
+      const result = await checkoutAction(checkoutKey);
+      if (result.ok) {
+        setCompletedOrder({
+          id: result.order.id,
+          orderNumber: result.order.orderNumber,
+          totalPrice: result.order.totalPrice,
+        });
+        setCheckoutKey(createRequestKey());
+        setFeedback(result.message);
+        router.refresh();
+      } else {
+        setCheckoutError(result.message);
+        if (result.code === 'UNAUTHORIZED' || result.code === 'INSUFFICIENT_STOCK') {
+          router.refresh();
+        }
+      }
+    } catch {
+      setCheckoutError('Nie udało się złożyć zamówienia. Spróbuj ponownie.');
+    } finally {
+      setCheckoutPending(false);
+    }
+  }
+
   if (initialCart.items.length === 0) {
     return (
       <div className="space-y-4 rounded-xl border border-white/15 bg-white/5 p-6">
+        {completedOrder && (
+          <div
+            role="status"
+            className="space-y-2 rounded-lg border border-green-500/60 bg-green-500/15 p-4 text-sm text-green-100"
+          >
+            <p className="font-semibold">
+              Złożono zamówienie {completedOrder.orderNumber} na kwotę{' '}
+              {formatPrice(completedOrder.totalPrice)}.
+            </p>
+            <Link
+              href={`/order-history/${completedOrder.id}`}
+              className="inline-block font-semibold text-white underline"
+            >
+              Zobacz szczegóły zamówienia &rarr;
+            </Link>
+          </div>
+        )}
         <p className="text-slate-200">Twój koszyk jest pusty.</p>
         <p className="text-lg font-bold text-white">
           Suma koszyka: {formatPrice('0')}
         </p>
-        <Link
-          href="/product-list"
-          className="inline-block rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white no-underline transition hover:bg-blue-500"
-        >
-          Przejdź do katalogu produktów
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/product-list"
+            className="inline-block rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white no-underline transition hover:bg-blue-500"
+          >
+            Przejdź do katalogu produktów
+          </Link>
+          <Link
+            href="/order-history"
+            className="inline-block rounded-md bg-slate-700 px-4 py-2 text-sm font-semibold text-white no-underline transition hover:bg-slate-600"
+          >
+            Historia zamówień
+          </Link>
+        </div>
       </div>
     );
   }
+
+  const anyPending = checkoutPending || Object.keys(pendingIds).length > 0;
 
   return (
     <div className="space-y-6">
@@ -133,6 +209,15 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
           className="rounded-lg border border-green-500/60 bg-green-500/15 px-4 py-2.5 text-sm font-medium text-green-100"
         >
           {feedback}
+        </p>
+      )}
+
+      {checkoutError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-500/70 bg-red-500/15 px-4 py-2.5 text-sm font-medium text-red-100"
+        >
+          {checkoutError}
         </p>
       )}
 
@@ -235,12 +320,12 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
                     }}
                     aria-invalid={Boolean(itemError)}
                     aria-describedby={itemError ? errorId : undefined}
-                    disabled={pendingMode !== undefined}
+                    disabled={pendingMode !== undefined || checkoutPending}
                     className="w-20 rounded-md border border-slate-400 bg-white px-2 py-1 text-sm text-slate-900"
                   />
                   <button
                     type="submit"
-                    disabled={pendingMode !== undefined}
+                    disabled={pendingMode !== undefined || checkoutPending}
                     className="cursor-pointer rounded-md bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {pendingMode === 'save' ? 'Zapisywanie...' : 'Zapisz'}
@@ -248,7 +333,7 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
                   <button
                     type="button"
                     onClick={() => void handleRemove(item.id)}
-                    disabled={pendingMode !== undefined}
+                    disabled={pendingMode !== undefined || checkoutPending}
                     className="cursor-pointer rounded-md bg-red-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {pendingMode === 'remove' ? 'Usuwanie...' : 'Usuń'}
@@ -273,19 +358,30 @@ export default function BasketClient({ initialCart }: BasketClientProps) {
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/15 bg-white/5 p-5">
         <div className="space-y-1">
           <p className="text-sm text-slate-300">
-            Łączna liczba sztuk: <strong className="text-white">{initialCart.totalItems}</strong>
+            Łączna liczba sztuk:{' '}
+            <strong className="text-white">{initialCart.totalItems}</strong>
           </p>
           <p className="text-2xl font-bold text-white">
             Suma koszyka: {formatPrice(initialCart.totalPrice)}
           </p>
         </div>
 
-        <Link
-          href="/product-list"
-          className="rounded-md bg-slate-700 px-4 py-2 text-sm font-semibold text-white no-underline transition hover:bg-slate-600"
-        >
-          Kontynuuj zakupy
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/product-list"
+            className="rounded-md bg-slate-700 px-4 py-2 text-sm font-semibold text-white no-underline transition hover:bg-slate-600"
+          >
+            Kontynuuj zakupy
+          </Link>
+          <button
+            type="button"
+            onClick={() => void handleCheckout()}
+            disabled={anyPending || initialCart.hasStockIssues}
+            className="cursor-pointer rounded-md bg-green-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {checkoutPending ? 'Składanie zamówienia...' : 'Złóż zamówienie'}
+          </button>
+        </div>
       </div>
     </div>
   );
