@@ -6,7 +6,7 @@ import AuthNavControls from './AuthNavControls';
 
 export const metadata: Metadata = {
   title: 'Sklep Komputerowy 2026',
-  description: 'Lab09',
+  description: 'Lab10 – wdrożenie produkcyjne',
 };
 
 export default function RootLayout({
@@ -29,7 +29,7 @@ export default function RootLayout({
           <main>{children}</main>
 
           <footer style={{ marginTop: '3rem', textAlign: 'center', opacity: 0.85 }}>
-            <p>&copy; 2026 Sklep Komputerowy. Politechnika Krakowska.</p>
+            <p>&copy; 2026 Sklep Komputerowy. Politechnika Krakowska &bull; Lab 10.</p>
           </footer>
         </div>
       </body>
