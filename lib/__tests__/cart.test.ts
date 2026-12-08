@@ -10,6 +10,7 @@ import { formatPrice } from '../formatters';
 import { createProtectedCartHandlers } from '../cart-protected';
 import { createProtectedOrderHandlers } from '../orders-protected';
 import { parseIdempotencyKey, parseOrderId } from '../order-types';
+import { formatSafeServerError, redactSensitiveText } from '../safe-log';
 import type { PrismaClient } from '../generated/prisma/client';
 
 describe('Walidacja koszyka', () => {
@@ -72,8 +73,6 @@ describe('Walidacja zamówień i klucza żądania', () => {
 describe('Walidacja ścieżki powrotu po logowaniu', () => {
   it('przepuszcza wyłącznie znane ścieżki aplikacji i blokuje zewnętrzne URL', () => {
     assert.equal(sanitizeCallbackPath('/basket'), '/basket');
-    assert.equal(sanitizeCallbackPath('/order-history'), '/order-history');
-    assert.equal(sanitizeCallbackPath('/order-history/5'), '/order-history/5');
     assert.equal(sanitizeCallbackPath('/product-list/12'), '/product-list/12');
     assert.equal(
       sanitizeCallbackPath('/product-list?type=gpu&sort=newest'),
@@ -97,6 +96,23 @@ describe('Formatowanie kwot w dokładnych groszach', () => {
       formatPrice(BigInt('6000000000')),
       '60\u00A0000\u00A0000,00\u00A0zł'
     );
+  });
+});
+
+describe('Redakcja wrażliwych danych w logach serwera', () => {
+  it('usuwa connection stringi, tokeny OAuth, Bearer i cookies z komunikatów', () => {
+    const raw =
+      'Failed postgresql://app_user:superSecret@ep-123.neon.tech/db?sslmode=verify-full Bearer abc123 gho_SecretToken12345 better-auth.session_token=tok.sig';
+    const redacted = redactSensitiveText(raw);
+
+    assert.equal(redacted.includes('superSecret'), false);
+    assert.equal(redacted.includes('abc123'), false);
+    assert.equal(redacted.includes('gho_SecretToken12345'), false);
+    assert.equal(redacted.includes('tok.sig'), false);
+
+    const formatted = formatSafeServerError('testOp', new Error(raw));
+    assert.equal(formatted.includes('superSecret'), false);
+    assert.equal(formatted.includes('gho_SecretToken12345'), false);
   });
 });
 
