@@ -5,6 +5,7 @@ import { connection } from 'next/server';
 import { repository } from '@/lib/repository';
 import { formatPrice } from '@/lib/formatters';
 import { parseProductSearchParams, RawSearchParams } from '@/lib/search-params';
+import AddToCartButton from '@/app/AddToCartButton';
 import ProductFilters from './ProductFilters';
 
 interface ProductListPageProps {
@@ -17,8 +18,6 @@ export default async function ProductListPage({
   await connection();
   const rawParams = await searchParams;
   const { criteria, warnings } = parseProductSearchParams(rawParams);
-
-  //throw new Error('Symulowana awaria połączenia ze źródłem danych');
 
   const products = await repository.getProducts(criteria);
 
@@ -117,12 +116,18 @@ export default async function ProductListPage({
                     : 'Brak w magazynie'}
                 </p>
 
-                <Link
-                  href={`/product-list/${product.id}`}
-                  className="inline-block rounded-md bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-50 no-underline transition hover:bg-slate-700 focus-visible:outline-3 focus-visible:outline-blue-400"
-                >
-                  Zobacz szczegóły
-                </Link>
+                <div className="flex flex-wrap items-start gap-2">
+                  <Link
+                    href={`/product-list/${product.id}`}
+                    className="inline-block rounded-md bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-50 no-underline transition hover:bg-slate-700 focus-visible:outline-3 focus-visible:outline-blue-400"
+                  >
+                    Zobacz szczegóły
+                  </Link>
+                  <AddToCartButton
+                    productId={product.id}
+                    disabled={product.amount <= 0}
+                  />
+                </div>
               </div>
             </article>
           ))}

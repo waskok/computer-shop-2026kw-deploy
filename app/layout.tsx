@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import './global.css';
 import MainNav from './MainNav';
+import AuthNavControls from './AuthNavControls';
 
 export const metadata: Metadata = {
   title: 'Sklep Komputerowy 2026',
-  description: 'Lab07',
+  description: 'Lab09',
 };
 
 export default function RootLayout({
@@ -22,6 +23,7 @@ export default function RootLayout({
               <Link href="/">Sklep Komputerowy</Link>
             </div>
             <MainNav />
+            <AuthNavControls />
           </header>
 
           <main>{children}</main>

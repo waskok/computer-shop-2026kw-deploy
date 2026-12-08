@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { getProductByRawId } from '@/lib/product-queries';
 import { formatDate, formatPrice } from '@/lib/formatters';
+import AddToCartButton from '@/app/AddToCartButton';
 
 interface ProductDetailsPageProps {
   params: Promise<{ id: string }>;
@@ -92,6 +93,13 @@ export default async function ProductDetailsPage({
               ? `Dostępny (${product.amount} szt.)`
               : 'Brak w magazynie (0 szt.)'}
           </p>
+
+          <div className="pt-1">
+            <AddToCartButton
+              productId={product.id}
+              disabled={product.amount <= 0}
+            />
+          </div>
 
           <p className="leading-relaxed text-slate-800">
             <strong>Opis:</strong> {product.description}
