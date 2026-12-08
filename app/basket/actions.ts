@@ -5,6 +5,7 @@ import { protectedCart } from '@/lib/cart-protected';
 import type { CartMutationResult } from '@/lib/cart-validation';
 import { protectedOrders } from '@/lib/orders-protected';
 import type { CheckoutResult } from '@/lib/order-types';
+import { logServerError } from '@/lib/safe-log';
 
 const SAFE_DB_ERROR: CartMutationResult = {
   ok: false,
@@ -28,7 +29,7 @@ export async function addProductAction(
     }
     return result;
   } catch (error) {
-    console.error('[addProductAction] Błąd zapisu koszyka:', error);
+    logServerError('addProductAction', error);
     return SAFE_DB_ERROR;
   }
 }
@@ -44,7 +45,7 @@ export async function setCartItemQuantityAction(
     }
     return result;
   } catch (error) {
-    console.error('[setCartItemQuantityAction] Błąd aktualizacji ilości:', error);
+    logServerError('setCartItemQuantityAction', error);
     return SAFE_DB_ERROR;
   }
 }
@@ -59,7 +60,7 @@ export async function removeCartItemAction(
     }
     return result;
   } catch (error) {
-    console.error('[removeCartItemAction] Błąd usuwania pozycji:', error);
+    logServerError('removeCartItemAction', error);
     return SAFE_DB_ERROR;
   }
 }
@@ -76,7 +77,7 @@ export async function checkoutAction(
     }
     return result;
   } catch (error) {
-    console.error('[checkoutAction] Błąd składania zamówienia:', error);
+    logServerError('checkoutAction', error);
     return SAFE_CHECKOUT_ERROR;
   }
 }

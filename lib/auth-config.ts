@@ -3,6 +3,7 @@ import type { BetterAuthOptions } from 'better-auth';
 export interface AuthEnvConfig {
   secret: string;
   baseURL: string;
+  origin: string;
   githubClientId: string;
   githubClientSecret: string;
 }
@@ -47,6 +48,7 @@ export function getAuthEnvConfig(): AuthEnvConfig {
   return {
     secret,
     baseURL,
+    origin: parsedUrl.origin,
     githubClientId,
     githubClientSecret,
   };
@@ -61,6 +63,7 @@ export function createSharedAuthOptions(): Omit<
   return {
     secret: env.secret,
     baseURL: env.baseURL,
+    trustedOrigins: [env.origin],
     session: {
       cookieCache: {
         enabled: false,
