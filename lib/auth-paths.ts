@@ -7,12 +7,12 @@ const ALLOWED_EXACT_PATHS = new Set([
   '/catalog',
 ]);
 
-const ALLOWED_PREFIXES = ['/product-list/', '/catalog/'] as const;
+const ALLOWED_PREFIXES = [
+  '/product-list/',
+  '/catalog/',
+  '/order-history/',
+] as const;
 
-/**
- * Ogranicza ścieżkę powrotu po logowaniu wyłącznie do znanych tras aplikacji
- * (ochrona przed open-redirect typu //evil.com lub https://evil.com).
- */
 export function sanitizeCallbackPath(
   rawPath: string | null | undefined,
   fallback = '/basket'
