@@ -12,9 +12,7 @@ export default function HomePage() {
       />
       <h1>Sklep Komputerowy</h1>
       <p>
-        Laboratorium 06
-        <br />
-        Autor: Klaudiusz Waśko K05
+        Autor: Klaudiusz Waśko
       </p>
       <Link href="/product-list">Przejdź do katalogu produktów</Link>
     </div>
