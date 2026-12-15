@@ -6,7 +6,7 @@ export default function AboutPage() {
         Aplikacja sklepu komputerowego budowana na zajęciach 2026-2027 Programowanie BackEnd
       </p>
       <p>
-        Autor: Klaudiusz Waśko K05
+        Autor: Klaudiusz Waśko
       </p>
     </section>
   );
