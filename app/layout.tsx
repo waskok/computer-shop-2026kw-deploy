@@ -29,7 +29,7 @@ export default function RootLayout({
           <main>{children}</main>
 
           <footer style={{ marginTop: '3rem', textAlign: 'center', opacity: 0.85 }}>
-            <p>&copy; 2026 Sklep Komputerowy. Politechnika Krakowska &bull; Lab 10.</p>
+            <p>&copy; 2026 Sklep Komputerowy. Politechnika Krakowska &bull;</p>
           </footer>
         </div>
       </body>
